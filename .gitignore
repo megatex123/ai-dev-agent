@@ -41,6 +41,12 @@ voice-model/models/*.bin
 voice-model/models/*.safetensors
 voice-model/data/
 
+# PaddleOCR-VL GGUF weights (large binary files, ~1.6GB)
+models/
+
+# Scratch/throwaway test scripts
+scratch/
+
 # Projects with their own repos
 bengkil-Lah/
 investment-agent/

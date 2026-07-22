@@ -70,17 +70,11 @@ module.exports = {
         PORT: "3000"
       }
     },
-    {
-      name: "laravel-bengkel-lah-api",
-      // /usr/bin/php isn't visible inside the sandbox pm2's daemon runs in
-      // (only paths under /home are shared), and pm2's own script-exists
-      // check rejects /usr/bin/flatpak-spawn directly even though it's
-      // executable there — wrap in a /home-based script, same pattern as
-      // run-python.sh, which pm2 already handles fine.
-      script: "/home/penyahpepijat/claude/run-laravel-bengkel-lah-api.sh",
-      cwd: "/home/penyahpepijat/claude/bengkil-Lah/laravel/bengkel-lah/backend",
-      interpreter: "none"
-    },
+    // laravel-bengkel-lah-api moved to a systemd --user unit
+    // (~/.config/systemd/user/laravel-bengkel-lah-api.service) — pm2's own
+    // daemon sandbox intermittently can't reach /usr/bin/flatpak-spawn
+    // (worked under one daemon instance, broke on the next resurrect),
+    // so host binaries PHP needs are no longer routed through pm2 at all.
     {
       name: "laravel-bengkel-lah-frontend",
       script: "/home/penyahpepijat/.nvm/versions/node/v20.20.2/bin/node",
@@ -91,6 +85,9 @@ module.exports = {
         PATH: "/home/penyahpepijat/.nvm/versions/node/v20.20.2/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         NODE_ENV: "production"
       }
-    }
+    },
+    // paddleocr-vl-server moved to a systemd --user unit
+    // (~/.config/systemd/user/paddleocr-vl-server.service) — same reason
+    // as laravel-bengkel-lah-api above.
   ]
 }
