@@ -69,6 +69,28 @@ module.exports = {
         NODE_ENV: "production",
         PORT: "3000"
       }
+    },
+    {
+      name: "laravel-bengkel-lah-api",
+      // /usr/bin/php isn't visible inside the sandbox pm2's daemon runs in
+      // (only paths under /home are shared), and pm2's own script-exists
+      // check rejects /usr/bin/flatpak-spawn directly even though it's
+      // executable there — wrap in a /home-based script, same pattern as
+      // run-python.sh, which pm2 already handles fine.
+      script: "/home/penyahpepijat/claude/run-laravel-bengkel-lah-api.sh",
+      cwd: "/home/penyahpepijat/claude/bengkil-Lah/laravel/bengkel-lah/backend",
+      interpreter: "none"
+    },
+    {
+      name: "laravel-bengkel-lah-frontend",
+      script: "/home/penyahpepijat/.nvm/versions/node/v20.20.2/bin/node",
+      args: "node_modules/.bin/vite preview --host 0.0.0.0 --port 8086",
+      cwd: "/home/penyahpepijat/claude/bengkil-Lah/laravel/bengkel-lah/frontend",
+      interpreter: "none",
+      env: {
+        PATH: "/home/penyahpepijat/.nvm/versions/node/v20.20.2/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        NODE_ENV: "production"
+      }
     }
   ]
 }
