@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build 12 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+**Goal:** Build 13 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
 
-**Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, ASP.NET Core); unopinionated frameworks are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
+**Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, Blazor); unopinionated frameworks, or ones with no single canonical scaffold, are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP, ASP.NET Core minimal API). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
 
 **Tech Stack:** PHP 8.3 (Laravel current-stable, vanilla + PHPUnit + PHP-CS-Fixer), Node 20 (Express, NestJS, Fastify — plain JS except NestJS which is TS, Jest), Python 3.12 (Flask, FastAPI — Pytest, Ruff, Black), Go 1.22 (Gin, Fiber), .NET 8 (ASP.NET Core minimal API, xUnit), React 18 (Vite, Vitest), Next.js (App Router, Jest). Docker for all — .NET is generated and verified entirely inside Docker since the SDK isn't installed on the host.
 
@@ -18,7 +18,8 @@
 - Laravel's installer scaffolds `AGENTS.md`/`CLAUDE.md` files aimed at AI agents (curl-piped installers, auto-installing `laravel/boost`) — these are removed from the boilerplate so they don't propagate into every scaffolded project.
 - Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `dotnet/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
-- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
+- Like `dotnet/aspnetcore`, `dotnet/blazor` is generated and verified entirely via Docker (`mcr.microsoft.com/dotnet/sdk:8.0`), never installing the .NET SDK on the host.
 
 ---
 
@@ -2798,7 +2799,7 @@ git commit -m "Add new-project.sh scaffolding script"
 - Create: `boilerplate/README.md`
 
 **Interfaces:**
-- Consumes: the final state of all 12 boilerplates (Tasks 1–11 and Task 14) and `new-project.sh` (Task 12), to document accurate ports and usage
+- Consumes: the final state of all 13 boilerplates (Tasks 1–11, 14, and 15) and `new-project.sh` (Task 12), to document accurate ports and usage
 - Produces: the top-level entry point a human reads first
 
 - [ ] **Step 1: Write the index README**
@@ -2824,6 +2825,7 @@ scaffold new client projects via `new-project.sh`.
 | Go | Gin | `go/gin` | 8081 |
 | Go | Fiber | `go/fiber` | 8082 |
 | .NET | ASP.NET Core | `dotnet/aspnetcore` | 5050 |
+| .NET | Blazor | `dotnet/blazor` | 5060 |
 | Frontend | React (Vite) | `frontend/react` | 5173 |
 | Frontend | Next.js | `frontend/nextjs` | 3000 |
 
@@ -3135,4 +3137,305 @@ Expected: `dotnet format` reports no changes needed; `docker build` succeeds; cu
 ```bash
 git add boilerplate/dotnet/aspnetcore
 git commit -m "Add ASP.NET Core boilerplate"
+```
+
+---
+
+### Task 15: dotnet/blazor
+
+Added after Task 14, at the user's request. Run before Task 12 and Task 13 (both must
+account for all 13 boilerplates).
+
+Unlike `dotnet/aspnetcore` (hand-crafted, since a minimal API has no single canonical
+scaffold), Blazor has substantial official scaffolding (components, layout, routing,
+wwwroot assets) that's impractical to hand-write faithfully — use the official
+`dotnet new blazor` generator, same as Laravel/NestJS/Vite/Next.js. Like
+`dotnet/aspnetcore`, this entire task runs via Docker (`mcr.microsoft.com/dotnet/sdk:8.0`)
+since the .NET SDK isn't installed on the host. Apply the same scrutiny as the Laravel/
+NestJS/Vite tasks earlier in this plan: if the generator scaffolds anything aimed at AI
+agents (AGENTS.md, CLAUDE.md, telemetry opt-ins), strip it per the established policy.
+
+**Files:**
+- Generate via `dotnet new blazor` into: `boilerplate/dotnet/blazor/`
+- Modify: `boilerplate/dotnet/blazor/Program.cs`
+- Modify: `boilerplate/dotnet/blazor/Components/Pages/Home.razor`
+- Modify: `boilerplate/dotnet/blazor/App.csproj`
+- Delete: `boilerplate/dotnet/blazor/Components/Pages/Counter.razor`
+- Delete: `boilerplate/dotnet/blazor/Components/Pages/Weather.razor`
+- Modify: `boilerplate/dotnet/blazor/Components/Layout/NavMenu.razor` (remove links to the deleted pages)
+- Create: `boilerplate/dotnet/blazor/tests/App.Tests/App.Tests.csproj`
+- Create: `boilerplate/dotnet/blazor/tests/App.Tests/EndpointTests.cs`
+- Create: `boilerplate/dotnet/blazor/.env.example`
+- Create: `boilerplate/dotnet/blazor/.editorconfig`
+- Create: `boilerplate/dotnet/blazor/Dockerfile`
+- Create: `boilerplate/dotnet/blazor/docker-compose.yml`
+- Replace: `boilerplate/dotnet/blazor/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/dotnet/blazor/`, key `dotnet/blazor`. Same fixed-filename convention as `dotnet/aspnetcore` — `App.csproj`/`App.Tests.csproj` stay fixed, not substituted by `new-project.sh`.
+
+- [ ] **Step 1: Generate the Blazor project via the SDK container**
+
+```bash
+mkdir -p boilerplate/dotnet/blazor
+docker run --rm -v "$(pwd)/boilerplate/dotnet/blazor:/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  dotnet new blazor -n App --interactivity Server --use-program-main false
+```
+Expected: a Blazor Web App (server interactivity) scaffold — `App.csproj`, `Program.cs`,
+`Components/` (App.razor, Routes.razor, _Imports.razor, Layout/, Pages/Home.razor,
+Pages/Counter.razor, Pages/Weather.razor), `wwwroot/`, `appsettings.json`. Container writes
+as root — expect to need `sudo rm -rf` or an equivalent container-based cleanup later if
+permissions become an issue (the sibling `dotnet/aspnetcore` task hit this with `bin`/`obj`).
+
+Check for and remove anything aimed at AI agents (`AGENTS.md`, `CLAUDE.md`, `.claude/`,
+`.agents/`, telemetry opt-in files) the same way Tasks 2, 5, and 11 did, if the generator
+scaffolded any.
+
+- [ ] **Step 2: Trim sample pages, add the health marker**
+
+```bash
+rm boilerplate/dotnet/blazor/Components/Pages/Counter.razor
+rm boilerplate/dotnet/blazor/Components/Pages/Weather.razor
+```
+
+Remove the `NavLink`/`<div>` entries pointing at `Counter` and `Weather` from
+`boilerplate/dotnet/blazor/Components/Layout/NavMenu.razor`, keeping only the Home link.
+
+Edit `boilerplate/dotnet/blazor/Components/Pages/Home.razor` to add a status marker instead
+of (or alongside) its default welcome text:
+```razor
+@page "/"
+
+<PageTitle>__PROJECT_NAME__</PageTitle>
+
+<h1>__PROJECT_NAME__</h1>
+
+<p>status: healthy</p>
+```
+
+- [ ] **Step 3: Add the health API endpoint and make Program testable**
+
+Edit `boilerplate/dotnet/blazor/Program.cs`: add, before `app.Run()`:
+```csharp
+app.MapGet("/health", () => Results.Json(new { status = "healthy" }));
+```
+And add at the very end of the file (after `app.Run()`), same pattern as `dotnet/aspnetcore`:
+```csharp
+public partial class Program { }
+```
+
+Edit `boilerplate/dotnet/blazor/App.csproj`: add, inside the existing `<PropertyGroup>` or a
+new one, `<RootNamespace>App</RootNamespace>` if not already present, and add:
+```xml
+<ItemGroup>
+  <InternalsVisibleTo Include="App.Tests" />
+</ItemGroup>
+
+<!--
+  Without this, the SDK's default recursive glob also pulls tests/App.Tests/*.cs into
+  THIS project's own compile list (same issue found in the dotnet/aspnetcore task).
+-->
+<ItemGroup>
+  <Compile Remove="tests/**/*.cs" />
+  <Content Remove="tests/**/*" />
+  <None Remove="tests/**/*" />
+</ItemGroup>
+```
+
+- [ ] **Step 4: Write the failing tests**
+
+```bash
+mkdir -p boilerplate/dotnet/blazor/tests/App.Tests
+```
+
+`boilerplate/dotnet/blazor/tests/App.Tests/App.Tests.csproj`:
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../App.csproj" />
+  </ItemGroup>
+
+</Project>
+```
+
+`boilerplate/dotnet/blazor/tests/App.Tests/EndpointTests.cs`:
+```csharp
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace App.Tests;
+
+public class EndpointTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly HttpClient _client;
+
+    public EndpointTests(WebApplicationFactory<Program> factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Health_ReturnsHealthyStatus()
+    {
+        var response = await _client.GetAsync("/health");
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+        Assert.Equal("healthy", body!["status"]);
+    }
+
+    [Fact]
+    public async Task Home_ReturnsSuccessAndContainsStatusText()
+    {
+        var response = await _client.GetAsync("/");
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("status: healthy", body);
+    }
+}
+```
+
+- [ ] **Step 5: Run the tests inside the SDK container**
+
+```bash
+cd boilerplate/dotnet/blazor
+docker run --rm -v "$(pwd):/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  dotnet test tests/App.Tests/App.Tests.csproj
+```
+Expected: both tests PASS. If `Home_ReturnsSuccessAndContainsStatusText` fails because
+Blazor Server's first-load HTML doesn't contain the expected text in the test host's
+rendering mode, investigate why (it worked for the `frontend/nextjs` SSR case) and report
+rather than deleting the test — adjust the assertion only if the actual rendered output
+genuinely differs for a defensible reason.
+
+- [ ] **Step 6: Add .editorconfig, .env.example**
+
+`boilerplate/dotnet/blazor/.editorconfig`:
+```
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+[*.razor]
+indent_style = space
+indent_size = 4
+```
+
+`boilerplate/dotnet/blazor/.env.example`:
+```
+PORT=5060
+```
+
+Confirm the generator's own `.gitignore` already excludes `bin/`, `obj/`, `.vs/` (Blazor's
+default template ships one, like Laravel's) — if not, add one matching the
+`dotnet/aspnetcore` boilerplate's.
+
+- [ ] **Step 7: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/dotnet/blazor/Dockerfile`:
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish App.csproj -c Release -o /out
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+COPY --from=build /out .
+EXPOSE 5060
+ENV PORT=5060
+ENTRYPOINT ["dotnet", "App.dll"]
+```
+
+`boilerplate/dotnet/blazor/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "5060:5060"
+    env_file:
+      - .env
+```
+
+`boilerplate/dotnet/blazor/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Blazor Web App boilerplate (server interactivity), generated via `dotnet new blazor`, with
+a `/health` endpoint added and the sample Counter/Weather pages removed. Project/assembly
+filenames (`App.csproj`, `App.Tests.csproj`) stay fixed when scaffolded via
+`new-project.sh` — only this README's title, the home page title, and the `.env`/port are
+project-specific.
+
+## Prerequisites
+- .NET 8 SDK, OR just Docker (see below — no local SDK install needed)
+
+## Install & run (via Docker, no local SDK needed)
+\`\`\`bash
+cp .env.example .env
+docker compose up --build
+\`\`\`
+Visit http://localhost:5060 and http://localhost:5060/health
+
+## Install & run (with a local .NET 8 SDK)
+\`\`\`bash
+cp .env.example .env
+dotnet run --project App.csproj
+\`\`\`
+
+## Test
+\`\`\`bash
+dotnet test tests/App.Tests/App.Tests.csproj
+# or, without a local SDK:
+docker run --rm -v "$(pwd):/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/App.Tests/App.Tests.csproj
+\`\`\`
+
+## Lint
+\`\`\`bash
+dotnet format App.csproj --verify-no-changes
+\`\`\`
+```
+
+- [ ] **Step 8: Verify end to end, entirely via Docker**
+
+```bash
+cd boilerplate/dotnet/blazor
+docker run --rm -v "$(pwd):/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  dotnet format App.csproj --verify-no-changes
+docker build -t boilerplate-dotnet-blazor .
+docker run -d --name blazor-verify -p 5060:5060 -e PORT=5060 boilerplate-dotnet-blazor
+sleep 2
+curl -s http://localhost:5060/ | grep -o "status: healthy"
+curl -s http://localhost:5060/health ; echo
+docker stop blazor-verify && docker rm blazor-verify
+```
+Expected: `dotnet format` reports no changes needed; `docker build` succeeds; curl `/`'s
+HTML contains "status: healthy"; curl `/health` returns `{"status":"healthy"}`. Clean up
+any root-owned `bin`/`obj` directories left on the host by the bind-mounted container runs
+before committing (same as the `dotnet/aspnetcore` task).
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add boilerplate/dotnet/blazor
+git commit -m "Add Blazor boilerplate"
 ```
