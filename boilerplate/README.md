@@ -8,6 +8,7 @@ scaffold new client projects via `new-project.sh`.
 | Language | Framework | Key | Dev port |
 |---|---|---|---|
 | PHP | Laravel | `php/laravel` | 8000 |
+| PHP | Laravel + Filament | `php/filament` | 8010 |
 | PHP | Vanilla | `php/vanilla` | 8002 |
 | Node.js | Express | `node/express` | 3001 |
 | Node.js | NestJS | `node/nestjs` | 3002 |
