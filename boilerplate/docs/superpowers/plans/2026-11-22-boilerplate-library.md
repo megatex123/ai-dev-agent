@@ -3514,6 +3514,29 @@ cd ../../..
 Expected: `composer.json` gains the `filament/filament` dependency; Filament scaffolds
 `app/Providers/Filament/AdminPanelProvider.php` registering a panel at `/admin`.
 
+**Known requirement: `User` must implement `FilamentUser`.** Filament's panel auth
+middleware blocks authenticated users outside `APP_ENV=local` unless the user model
+implements `Filament\Models\Contracts\FilamentUser` with a `canAccessPanel(Panel $panel)`
+method. Add this to `app/Models/User.php`:
+```php
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
+
+class User extends Authenticatable implements FilamentUser
+{
+    // ...existing traits/casts...
+
+    /**
+     * This boilerplate allows any authenticated user access — tighten this
+     * (e.g. check a role/permission) before any real deployment.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return true;
+    }
+}
+```
+
 - [ ] **Step 3: Seed a default admin user**
 
 Edit `boilerplate/php/filament/database/seeders/DatabaseSeeder.php` to add, inside `run()`:
@@ -3604,13 +3627,16 @@ PHP 8.3), add the same `config.platform.php` pin to `composer.json` and regenera
 
 - [ ] **Step 8: Add Dockerfile, docker-compose.yml, README**
 
-`boilerplate/php/filament/Dockerfile`:
+`boilerplate/php/filament/Dockerfile` (needs the `intl` and `zip` PHP extensions beyond
+the base `unzip`+composer pattern from `php/laravel` — Filament's own dependencies,
+`filament/support`/`openspout`, require them):
 ```dockerfile
 FROM php:8.3-cli
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y unzip && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y unzip libicu-dev libzip-dev zip && rm -rf /var/lib/apt/lists/* \
+    && docker-php-ext-install intl zip
 
 COPY . .
 
