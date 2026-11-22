@@ -1,7 +1,7 @@
 # __PROJECT_NAME__
 
-Laravel 11 boilerplate, generated via `composer create-project laravel/laravel`, with a
-`/health` endpoint added and Docker support.
+Laravel boilerplate (current stable release, no major-version pin), generated via
+`composer create-project laravel/laravel`, with a `/health` endpoint added and Docker support.
 
 ## Prerequisites
 - PHP >= 8.2
