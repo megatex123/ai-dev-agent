@@ -13,7 +13,7 @@
 - Node/frontend boilerplates (Express, Fastify, React, Next.js) are plain JavaScript, not TypeScript. NestJS stays TypeScript — the Nest CLI has no JS target.
 - No `node_modules/`, `vendor/`, `__pycache__/`, or build output (`dist/`, `.next/`, `build/`) is ever committed in any boilerplate — each gets a `.gitignore` excluding them.
 - Every boilerplate ships exactly these standard files: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, a lint/format config, and one example test that passes.
-- Project-name placeholder: `__PROJECT_NAME__` is used verbatim in `package.json` (`name` field), `composer.json` (`name` field), and each README's title, so `new-project.sh` can substitute it. Go boilerplates are the one exception: they use a fixed `module app` in `go.mod` with no cross-package imports, and `new-project.sh` rewrites the module name via `go mod edit -module` instead of text substitution.
+- Project-name placeholder: `__PROJECT_NAME__` is used verbatim in `package.json` (`name` field) and each README's title, so `new-project.sh` can substitute it. Two exceptions: Go boilerplates use a fixed `module app` in `go.mod` with no cross-package imports, and `new-project.sh` rewrites the module name via `go mod edit -module` instead of text substitution; PHP boilerplates' `composer.json` `name` field is left as a fixed, non-substituted value (`"placeholder/app"`) because Composer package names must be lowercase and `__PROJECT_NAME__` is not — the field is cosmetic metadata only and isn't read by anything in these boilerplates, so it's exempt from the placeholder convention entirely.
 - Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
 - Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
@@ -47,7 +47,7 @@ mkdir -p boilerplate/php/vanilla/public boilerplate/php/vanilla/src boilerplate/
 `boilerplate/php/vanilla/composer.json`:
 ```json
 {
-    "name": "__PROJECT_NAME__/app",
+    "name": "placeholder/app",
     "description": "Vanilla PHP boilerplate",
     "type": "project",
     "require": {
@@ -340,7 +340,7 @@ to:
 APP_NAME=__PROJECT_NAME__
 ```
 
-In `boilerplate/php/laravel/composer.json`, change `"name": "laravel/laravel"` to `"name": "__PROJECT_NAME__/app"`.
+In `boilerplate/php/laravel/composer.json`, change `"name": "laravel/laravel"` to `"name": "placeholder/app"` (a fixed, non-substituted value — Composer package names must be lowercase, so `__PROJECT_NAME__` cannot be used here; see Global Constraints).
 
 - [ ] **Step 4: Run the default test suite**
 
