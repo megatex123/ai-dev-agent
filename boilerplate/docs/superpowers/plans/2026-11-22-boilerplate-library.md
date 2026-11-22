@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build 13 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+**Goal:** Build 14 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
 
 **Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, Blazor); unopinionated frameworks, or ones with no single canonical scaffold, are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP, ASP.NET Core minimal API). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
 
@@ -18,7 +18,7 @@
 - Laravel's installer scaffolds `AGENTS.md`/`CLAUDE.md` files aimed at AI agents (curl-piped installers, auto-installing `laravel/boost`) — these are removed from the boilerplate so they don't propagate into every scaffolded project.
 - Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `dotnet/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
-- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
 - Like `dotnet/aspnetcore`, `dotnet/blazor` is generated and verified entirely via Docker (`mcr.microsoft.com/dotnet/sdk:8.0`), never installing the .NET SDK on the host.
 
 ---
@@ -3460,3 +3460,252 @@ before committing (same as the `dotnet/aspnetcore` task).
 git add boilerplate/dotnet/blazor
 git commit -m "Add Blazor boilerplate"
 ```
+
+---
+
+### Task 16: php/filament
+
+Added after the final whole-branch review, at the user's request. Independent of all
+other tasks — can run any time, but since it's a 14th boilerplate, Task 13's root README
+needs a follow-up update afterward (not a full re-run — just add one row).
+
+Filament is a Laravel package (an admin-panel builder), not a separate framework — this
+boilerplate is a Laravel app (same base as `php/laravel`, no version pin, current stable)
+with Filament installed and a working admin panel at `/admin`. Same policy as the
+`php/laravel` task applies: strip any AI-agent-directed files the installer scaffolds,
+regenerate the `config.platform.php` pin if the host/Docker PHP-version mismatch bites
+again, and the same Dockerfile `unzip`+composer-binary pattern.
+
+**Files:**
+- Generate via Composer + Filament's installer into: `boilerplate/php/filament/`
+- Modify: `boilerplate/php/filament/routes/web.php` (add `/health`)
+- Modify: `boilerplate/php/filament/.env.example`
+- Modify: `boilerplate/php/filament/composer.json`
+- Modify: `boilerplate/php/filament/database/seeders/DatabaseSeeder.php` (create a default admin user)
+- Create: `boilerplate/php/filament/Dockerfile`
+- Create: `boilerplate/php/filament/docker-compose.yml`
+- Create: `boilerplate/php/filament/tests/Feature/FilamentPanelTest.php`
+- Replace: `boilerplate/php/filament/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/php/filament/`, key `php/filament`
+
+- [ ] **Step 1: Generate the Laravel project and strip agent-instruction files**
+
+```bash
+mkdir -p boilerplate/php/filament
+composer create-project laravel/laravel boilerplate/php/filament
+rm -f boilerplate/php/filament/AGENTS.md boilerplate/php/filament/CLAUDE.md
+rm -rf boilerplate/php/filament/.claude boilerplate/php/filament/.agents
+```
+No version constraint — same rationale as `php/laravel` (never ship a Laravel release
+whose security-support window has closed). Check for and remove `AGENTS.md`/`CLAUDE.md`/
+`.claude/`/`.agents/` the same way as every generator-based task earlier in this plan.
+
+- [ ] **Step 2: Install Filament and the admin panel**
+
+```bash
+cd boilerplate/php/filament
+composer require filament/filament:"^3.2" -W
+php artisan filament:install --panels
+cd ../../..
+```
+Expected: `composer.json` gains the `filament/filament` dependency; Filament scaffolds
+`app/Providers/Filament/AdminPanelProvider.php` registering a panel at `/admin`.
+
+- [ ] **Step 3: Seed a default admin user**
+
+Edit `boilerplate/php/filament/database/seeders/DatabaseSeeder.php` to add, inside `run()`:
+```php
+\App\Models\User::factory()->create([
+    'name' => 'Admin',
+    'email' => 'admin@example.com',
+    'password' => bcrypt('password'),
+]);
+```
+This is a local-dev-only default credential, clearly documented in the README (Step 8) as
+something to change before any real deployment — the same convention Laravel's own
+scaffolding uses for its example factories.
+
+- [ ] **Step 4: Add the health route**
+
+Append to `boilerplate/php/filament/routes/web.php`:
+```php
+Route::get('/health', function () {
+    return response()->json(['status' => 'healthy']);
+});
+```
+
+- [ ] **Step 5: Apply the project-name placeholder and port**
+
+In `boilerplate/php/filament/.env.example`, change `APP_NAME=Laravel` to
+`APP_NAME=__PROJECT_NAME__`. Add `APP_PORT=8010` if not already present via `APP_URL`.
+
+In `boilerplate/php/filament/composer.json`, change `"name": "laravel/laravel"` to
+`"name": "placeholder/app"` (same fixed-value exception as `php/laravel` — Composer
+requires lowercase names).
+
+- [ ] **Step 6: Write the test**
+
+`boilerplate/php/filament/tests/Feature/FilamentPanelTest.php`:
+```php
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FilamentPanelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $response = $this->get('/admin');
+
+        $response->assertRedirect('/admin/login');
+    }
+
+    public function test_authenticated_user_can_access_the_panel(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/admin');
+
+        $response->assertOk();
+    }
+
+    public function test_health_route_returns_healthy_status(): void
+    {
+        $response = $this->get('/health');
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'healthy']);
+    }
+}
+```
+
+- [ ] **Step 7: Run migrations, seed, and test**
+
+```bash
+cd boilerplate/php/filament
+php artisan migrate --seed
+php artisan test
+./vendor/bin/pint --test
+cd ../../..
+```
+Expected: all three tests pass; Pint reports no style violations. If the host/Docker PHP
+version mismatch from the `php/laravel` task recurs (host PHP newer than the Docker image's
+PHP 8.3), add the same `config.platform.php` pin to `composer.json` and regenerate
+`composer.lock`.
+
+- [ ] **Step 8: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/php/filament/Dockerfile`:
+```dockerfile
+FROM php:8.3-cli
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y unzip && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer \
+    && composer install --no-interaction --no-progress
+
+RUN php artisan filament:assets
+
+EXPOSE 8010
+
+CMD ["sh", "-c", "php artisan migrate --seed --force && php artisan serve --host=0.0.0.0 --port=8010"]
+```
+
+`boilerplate/php/filament/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8010:8010"
+    env_file:
+      - .env
+```
+
+`boilerplate/php/filament/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Laravel + Filament boilerplate — a working admin panel at `/admin`, generated via
+`composer create-project laravel/laravel` + the official Filament installer.
+
+## Prerequisites
+- PHP >= 8.3
+- Composer
+
+## Install
+\`\`\`bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+\`\`\`
+
+## Run
+\`\`\`bash
+php artisan serve --port=8010
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8010/admin — default login: `admin@example.com` / `password`
+(change this before any real deployment). Visit http://localhost:8010/health for the
+health check.
+
+## Test
+\`\`\`bash
+php artisan test
+\`\`\`
+
+## Lint
+\`\`\`bash
+./vendor/bin/pint --test
+\`\`\`
+
+See the [Filament documentation](https://filamentphp.com/docs) for adding resources,
+widgets, and more.
+```
+
+- [ ] **Step 9: Verify end to end**
+
+```bash
+cd boilerplate/php/filament
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed --force
+php artisan serve --port=8010 &
+sleep 2
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8010/admin
+curl -s http://localhost:8010/health ; echo
+kill %1
+docker build -t boilerplate-php-filament .
+```
+Expected: `/admin` returns a redirect status (302, to `/admin/login`) since the request is
+unauthenticated; `/health` returns `{"status":"healthy"}`; Docker image builds. Check
+whether `database/database.sqlite` (created by the migrate step) needs adding to
+`.gitignore` — if Laravel's own `.gitignore` doesn't already exclude it, add it, since a
+seeded local database file should never be committed into the template.
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add boilerplate/php/filament
+git commit -m "Add Laravel Filament boilerplate"
+```
+
+- [ ] **Step 11: Update the root README**
+
+Add a row to `boilerplate/README.md`'s table: `| PHP | Laravel + Filament | \`php/filament\` | 8010 |`.
+Commit this as a small follow-up to Task 13.
