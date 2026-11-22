@@ -4,7 +4,7 @@ Laravel boilerplate (current stable release, no major-version pin), generated vi
 `composer create-project laravel/laravel`, with a `/health` endpoint added and Docker support.
 
 ## Prerequisites
-- PHP >= 8.2
+- PHP >= 8.3
 - Composer
 
 ## Install

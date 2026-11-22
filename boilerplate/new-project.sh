@@ -35,10 +35,16 @@ rsync -a \
   --exclude '.next' \
   --exclude 'dist' \
   --exclude 'build' \
+  --exclude 'bin' \
+  --exclude 'obj' \
+  --exclude 'coverage' \
+  --exclude '.pytest_cache' \
+  --exclude '.ruff_cache' \
+  --exclude '.php-cs-fixer.cache' \
   "$SOURCE_PATH/" "$TARGET_PATH/"
 
 grep -rl '__PROJECT_NAME__' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
-  sed -i "s/__PROJECT_NAME__/$PROJECT_NAME/g" "$file"
+  sed -i "s|__PROJECT_NAME__|$PROJECT_NAME|g" "$file"
 done || true
 
 if [[ "$SOURCE_KEY" == go/* ]]; then

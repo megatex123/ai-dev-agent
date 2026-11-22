@@ -104,9 +104,12 @@ Behavior:
 1. Validate `boilerplate/<language>/<framework>` exists.
 2. Copy it to `<target-path>` (excluding `node_modules/`, `vendor/`, `.git/`,
    `__pycache__/`, build artifacts).
-3. Replace a `__PROJECT_NAME__` placeholder token — present in `package.json`,
-   `composer.json`, `go.mod`, and the README title of each boilerplate — with
-   `<project-name>` via `sed` across the copied tree.
+3. Replace a `__PROJECT_NAME__` placeholder token — present in `package.json`
+   and the README title of each boilerplate — with `<project-name>` via `sed`
+   text substitution across the copied tree. For `go/*` keys, the Go module
+   path is instead renamed via `go mod edit -module <project-name>` (not text
+   substitution). PHP's `composer.json` `name` field and .NET's project
+   filenames are left as fixed values and are not substituted.
 4. Run `git init` in `<target-path>` (fresh history, independent of the boilerplate
    repo's own history).
 5. Print next steps: install dependencies, copy `.env.example` to `.env`, run the dev
