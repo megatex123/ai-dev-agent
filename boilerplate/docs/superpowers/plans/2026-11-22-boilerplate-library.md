@@ -1393,6 +1393,7 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache/
+.ruff_cache/
 .venv/
 ```
 
@@ -1641,6 +1642,7 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache/
+.ruff_cache/
 .venv/
 ```
 
