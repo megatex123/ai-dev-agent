@@ -318,9 +318,11 @@ git commit -m "Add vanilla PHP boilerplate"
 
 ```bash
 mkdir -p boilerplate/php/laravel
-composer create-project laravel/laravel boilerplate/php/laravel "^11.0"
+composer create-project laravel/laravel boilerplate/php/laravel
 ```
-Expected: Laravel's default file tree is created, `vendor/` is installed (it will be excluded by Laravel's own `.gitignore`, which already covers `vendor/`, `.env`, `node_modules/`).
+No version constraint — always pull Laravel's current stable release rather than pinning to a specific major, so the boilerplate never silently ships a version that's fallen out of its security-support window (Laravel 11.x already has; this was discovered and corrected during implementation — see commit history).
+
+Expected: Laravel's default file tree is created, `vendor/` is installed (it will be excluded by Laravel's own `.gitignore`, which already covers `vendor/`, `.env`, `node_modules/`). If dependency resolution on the host (which may run a newer PHP than the Docker target) pulls in packages requiring a newer PHP than the `php:8.3-cli` base image provides, add a `config.platform.php` pin to `composer.json` matching the Docker image's PHP version and regenerate `composer.lock` — this is the standard Composer mechanism for a dev host newer than the deploy target.
 
 - [ ] **Step 2: Add the health route**
 
