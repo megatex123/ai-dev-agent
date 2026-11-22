@@ -2724,7 +2724,7 @@ rsync -a \
 
 grep -rl '__PROJECT_NAME__' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
   sed -i "s/__PROJECT_NAME__/$PROJECT_NAME/g" "$file"
-done
+done || true
 
 if [[ "$SOURCE_KEY" == go/* ]]; then
   (cd "$TARGET_PATH" && go mod edit -module "$PROJECT_NAME")
@@ -2739,6 +2739,12 @@ echo "  cd $TARGET_PATH"
 echo "  cp .env.example .env"
 echo "  See README.md for install & run instructions."
 ```
+The `|| true` after the substitution loop matters: under `set -euo pipefail`, if a future
+boilerplate ever has zero files containing `__PROJECT_NAME__`, `grep -rl` exits 1 with no
+matches, which `pipefail` propagates and `set -e` would otherwise use to kill the script
+silently — before the Go module rename, before `git init`, before any success or error
+message. Found during Task 12's review; every boilerplate that exists today has at least
+one match, so this was previously inert, but it's a real landmine for anything added later.
 
 ```bash
 chmod +x boilerplate/new-project.sh

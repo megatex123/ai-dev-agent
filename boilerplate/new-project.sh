@@ -39,7 +39,7 @@ rsync -a \
 
 grep -rl '__PROJECT_NAME__' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
   sed -i "s/__PROJECT_NAME__/$PROJECT_NAME/g" "$file"
-done
+done || true
 
 if [[ "$SOURCE_KEY" == go/* ]]; then
   (cd "$TARGET_PATH" && go mod edit -module "$PROJECT_NAME")
