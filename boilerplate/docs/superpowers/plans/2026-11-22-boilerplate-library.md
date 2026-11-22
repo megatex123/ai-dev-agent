@@ -3192,6 +3192,21 @@ Check for and remove anything aimed at AI agents (`AGENTS.md`, `CLAUDE.md`, `.cl
 `.agents/`, telemetry opt-in files) the same way Tasks 2, 5, and 11 did, if the generator
 scaffolded any.
 
+**Known bug: naming the project `App` breaks the stock scaffold.** The root component
+Blazor generates is `Components/App.razor`, compiled as the type `App.Components.App`.
+Combined with `-n App` setting `RootNamespace` to `App`, this creates a namespace/type-name
+collision (the namespace `App` and the type `App.Components.App`'s containing path both
+resolve ambiguously) that breaks every page/layout file with `CS0138`/`CS0426` compile
+errors — reproducible from a completely unmodified scaffold, not something introduced by
+later edits. Fix immediately after generating, before any other step:
+```bash
+mv boilerplate/dotnet/blazor/Components/App.razor boilerplate/dotnet/blazor/Components/AppHost.razor
+```
+Then in `Program.cs`, change `app.MapRazorComponents<App>()` to
+`app.MapRazorComponents<AppHost>()`. This is a one-file rename plus a one-line call-site
+update — it doesn't affect the fixed `App.csproj`/`App.Tests.csproj` filename convention
+(those stay as-is; only the root *component* file is renamed).
+
 - [ ] **Step 2: Trim sample pages, add the health marker**
 
 ```bash
