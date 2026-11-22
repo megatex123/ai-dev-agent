@@ -1,0 +1,2780 @@
+# Boilerplate Library Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build 11 minimal, runnable starter boilerplates (PHP, Node, Python, Go, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+
+**Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js); unopinionated frameworks are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
+
+**Tech Stack:** PHP 8.3 (Laravel 11, vanilla + PHPUnit + PHP-CS-Fixer), Node 20 (Express, NestJS, Fastify — plain JS except NestJS which is TS, Jest), Python 3.12 (Flask, FastAPI — Pytest, Ruff, Black), Go 1.22 (Gin, Fiber), React 18 (Vite, Vitest), Next.js (App Router, Jest). Docker for all.
+
+## Global Constraints
+
+- Node/frontend boilerplates (Express, Fastify, React, Next.js) are plain JavaScript, not TypeScript. NestJS stays TypeScript — the Nest CLI has no JS target.
+- No `node_modules/`, `vendor/`, `__pycache__/`, or build output (`dist/`, `.next/`, `build/`) is ever committed in any boilerplate — each gets a `.gitignore` excluding them.
+- Every boilerplate ships exactly these standard files: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, a lint/format config, and one example test that passes.
+- Project-name placeholder: `__PROJECT_NAME__` is used verbatim in `package.json` (`name` field), `composer.json` (`name` field), and each README's title, so `new-project.sh` can substitute it. Go boilerplates are the one exception: they use a fixed `module app` in `go.mod` with no cross-package imports, and `new-project.sh` rewrites the module name via `go mod edit -module` instead of text substitution.
+- Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `frontend/`.
+- A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
+
+---
+
+### Task 1: php/vanilla
+
+**Files:**
+- Create: `boilerplate/php/vanilla/composer.json`
+- Create: `boilerplate/php/vanilla/public/index.php`
+- Create: `boilerplate/php/vanilla/src/Router.php`
+- Create: `boilerplate/php/vanilla/tests/RouterTest.php`
+- Create: `boilerplate/php/vanilla/.env.example`
+- Create: `boilerplate/php/vanilla/.gitignore`
+- Create: `boilerplate/php/vanilla/.php-cs-fixer.php`
+- Create: `boilerplate/php/vanilla/Dockerfile`
+- Create: `boilerplate/php/vanilla/docker-compose.yml`
+- Create: `boilerplate/php/vanilla/README.md`
+
+**Interfaces:**
+- Consumes: none (independent boilerplate)
+- Produces: a runnable boilerplate at `boilerplate/php/vanilla/`, referenced by Task 12 (`new-project.sh`) via the key `php/vanilla`
+
+- [ ] **Step 1: Create the directory structure and composer.json**
+
+```bash
+mkdir -p boilerplate/php/vanilla/public boilerplate/php/vanilla/src boilerplate/php/vanilla/tests
+```
+
+`boilerplate/php/vanilla/composer.json`:
+```json
+{
+    "name": "__PROJECT_NAME__/app",
+    "description": "Vanilla PHP boilerplate",
+    "type": "project",
+    "require": {
+        "php": ">=8.1"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0",
+        "friendsofphp/php-cs-fixer": "^3.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit tests",
+        "lint": "php-cs-fixer fix --dry-run --diff"
+    }
+}
+```
+
+- [ ] **Step 2: Write the router and entry point**
+
+`boilerplate/php/vanilla/src/Router.php`:
+```php
+<?php
+
+namespace App;
+
+class Router
+{
+    private array $routes = [];
+
+    public function get(string $path, callable $handler): void
+    {
+        $this->routes['GET'][$path] = $handler;
+    }
+
+    public function dispatch(string $method, string $path): string
+    {
+        $handler = $this->routes[$method][$path] ?? null;
+
+        if ($handler === null) {
+            http_response_code(404);
+            return json_encode(['error' => 'Not Found']);
+        }
+
+        return $handler();
+    }
+}
+```
+
+`boilerplate/php/vanilla/public/index.php`:
+```php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use App\Router;
+
+header('Content-Type: application/json');
+
+$router = new Router();
+
+$router->get('/', function () {
+    return json_encode(['message' => 'OK']);
+});
+
+$router->get('/health', function () {
+    return json_encode(['status' => 'healthy']);
+});
+
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+
+echo $router->dispatch($_SERVER['REQUEST_METHOD'], $path);
+```
+
+- [ ] **Step 3: Write the failing test**
+
+`boilerplate/php/vanilla/tests/RouterTest.php`:
+```php
+<?php
+
+namespace Tests;
+
+use App\Router;
+use PHPUnit\Framework\TestCase;
+
+class RouterTest extends TestCase
+{
+    public function testDispatchesRegisteredRoute(): void
+    {
+        $router = new Router();
+        $router->get('/', fn () => json_encode(['message' => 'OK']));
+
+        $result = $router->dispatch('GET', '/');
+
+        $this->assertSame(['message' => 'OK'], json_decode($result, true));
+    }
+
+    public function testReturns404ForUnknownRoute(): void
+    {
+        $router = new Router();
+
+        $result = $router->dispatch('GET', '/missing');
+
+        $this->assertSame(['error' => 'Not Found'], json_decode($result, true));
+    }
+}
+```
+
+- [ ] **Step 4: Install dependencies and run the test**
+
+Run:
+```bash
+cd boilerplate/php/vanilla
+composer install
+composer test
+```
+Expected: both tests pass (`OK (2 tests, 2 assertions)`).
+
+- [ ] **Step 5: Add lint config, env, gitignore, Docker, README**
+
+`boilerplate/php/vanilla/.php-cs-fixer.php`:
+```php
+<?php
+
+$finder = PhpCsFixer\Finder::create()
+    ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/public']);
+
+return (new PhpCsFixer\Config())
+    ->setRules([
+        '@PSR12' => true,
+    ])
+    ->setFinder($finder);
+```
+
+`boilerplate/php/vanilla/.env.example`:
+```
+APP_PORT=8002
+```
+
+`boilerplate/php/vanilla/.gitignore`:
+```
+/vendor/
+.env
+.phpunit.cache
+```
+
+`boilerplate/php/vanilla/Dockerfile`:
+```dockerfile
+FROM php:8.3-cli
+
+WORKDIR /app
+
+COPY . .
+
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer \
+    && composer install --no-interaction --no-progress
+
+EXPOSE 8002
+
+CMD ["php", "-S", "0.0.0.0:8002", "-t", "public"]
+```
+
+`boilerplate/php/vanilla/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8002:8002"
+    env_file:
+      - .env
+```
+
+`boilerplate/php/vanilla/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Vanilla PHP boilerplate — no framework, PSR-4 autoloading, a tiny router, PHPUnit tests.
+
+## Prerequisites
+- PHP >= 8.1
+- Composer
+
+## Install
+\`\`\`bash
+composer install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+php -S 0.0.0.0:8002 -t public
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8002
+
+## Test
+\`\`\`bash
+composer test
+\`\`\`
+
+## Lint
+\`\`\`bash
+composer lint
+\`\`\`
+```
+
+- [ ] **Step 6: Run lint and verify it runs end to end**
+
+Run:
+```bash
+cd boilerplate/php/vanilla
+cp .env.example .env
+composer lint
+php -S 0.0.0.0:8002 -t public &
+sleep 1
+curl -s http://localhost:8002/ ; echo
+curl -s http://localhost:8002/health ; echo
+kill %1
+```
+Expected: lint reports no files to fix; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`.
+
+- [ ] **Step 7: Build the Docker image**
+
+Run:
+```bash
+cd boilerplate/php/vanilla
+docker build -t boilerplate-php-vanilla .
+```
+Expected: image builds successfully.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/php/vanilla
+git commit -m "Add vanilla PHP boilerplate"
+```
+
+---
+
+### Task 2: php/laravel
+
+**Files:**
+- Generate via Composer into: `boilerplate/php/laravel/`
+- Modify: `boilerplate/php/laravel/.env.example`
+- Modify: `boilerplate/php/laravel/composer.json`
+- Modify: `boilerplate/php/laravel/routes/web.php`
+- Create: `boilerplate/php/laravel/Dockerfile`
+- Create: `boilerplate/php/laravel/docker-compose.yml`
+- Replace: `boilerplate/php/laravel/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/php/laravel/`, key `php/laravel`
+
+- [ ] **Step 1: Generate the Laravel project**
+
+```bash
+mkdir -p boilerplate/php/laravel
+composer create-project laravel/laravel boilerplate/php/laravel "^11.0"
+```
+Expected: Laravel's default file tree is created, `vendor/` is installed (it will be excluded by Laravel's own `.gitignore`, which already covers `vendor/`, `.env`, `node_modules/`).
+
+- [ ] **Step 2: Add the health route**
+
+Append to `boilerplate/php/laravel/routes/web.php`:
+```php
+Route::get('/health', function () {
+    return response()->json(['status' => 'healthy']);
+});
+```
+
+- [ ] **Step 3: Apply the project-name placeholder**
+
+In `boilerplate/php/laravel/.env.example`, change the line:
+```
+APP_NAME=Laravel
+```
+to:
+```
+APP_NAME=__PROJECT_NAME__
+```
+
+In `boilerplate/php/laravel/composer.json`, change `"name": "laravel/laravel"` to `"name": "__PROJECT_NAME__/app"`.
+
+- [ ] **Step 4: Run the default test suite**
+
+Run:
+```bash
+cd boilerplate/php/laravel
+php artisan test
+```
+Expected: Laravel's default example tests pass.
+
+- [ ] **Step 5: Run lint**
+
+Run:
+```bash
+cd boilerplate/php/laravel
+./vendor/bin/pint --test
+```
+Expected: no style violations (Pint ships with Laravel 11 by default).
+
+- [ ] **Step 6: Add Dockerfile and docker-compose.yml**
+
+`boilerplate/php/laravel/Dockerfile`:
+```dockerfile
+FROM php:8.3-cli
+
+WORKDIR /app
+
+COPY . .
+
+RUN composer install --no-interaction --no-progress
+
+EXPOSE 8000
+
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+```
+
+`boilerplate/php/laravel/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+```
+
+- [ ] **Step 7: Replace the README**
+
+`boilerplate/php/laravel/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Laravel 11 boilerplate, generated via `composer create-project laravel/laravel`, with a
+`/health` endpoint added and Docker support.
+
+## Prerequisites
+- PHP >= 8.2
+- Composer
+
+## Install
+\`\`\`bash
+composer install
+cp .env.example .env
+php artisan key:generate
+\`\`\`
+
+## Run
+\`\`\`bash
+php artisan serve --port=8000
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8000 and http://localhost:8000/health
+
+## Test
+\`\`\`bash
+php artisan test
+\`\`\`
+
+## Lint
+\`\`\`bash
+./vendor/bin/pint --test
+\`\`\`
+
+See the [Laravel documentation](https://laravel.com/docs) for everything else.
+```
+
+- [ ] **Step 8: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/php/laravel
+cp .env.example .env
+php artisan key:generate
+php artisan serve --port=8000 &
+sleep 2
+curl -s http://localhost:8000/health ; echo
+kill %1
+docker build -t boilerplate-php-laravel .
+```
+Expected: curl returns `{"status":"healthy"}`; Docker image builds successfully.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add boilerplate/php/laravel
+git commit -m "Add Laravel boilerplate"
+```
+
+---
+
+### Task 3: node/express
+
+**Files:**
+- Create: `boilerplate/node/express/package.json`
+- Create: `boilerplate/node/express/src/app.js`
+- Create: `boilerplate/node/express/src/server.js`
+- Create: `boilerplate/node/express/src/routes/health.js`
+- Create: `boilerplate/node/express/tests/app.test.js`
+- Create: `boilerplate/node/express/.env.example`
+- Create: `boilerplate/node/express/.gitignore`
+- Create: `boilerplate/node/express/.eslintrc.json`
+- Create: `boilerplate/node/express/.prettierrc`
+- Create: `boilerplate/node/express/Dockerfile`
+- Create: `boilerplate/node/express/docker-compose.yml`
+- Create: `boilerplate/node/express/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/node/express/`, key `node/express`. This is the boilerplate `new-project.sh` (Task 12) will be smoke-tested against.
+
+- [ ] **Step 1: Create package.json**
+
+```bash
+mkdir -p boilerplate/node/express/src/routes boilerplate/node/express/tests
+```
+
+`boilerplate/node/express/package.json`:
+```json
+{
+  "name": "__PROJECT_NAME__",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "jest",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3"
+  }
+}
+```
+
+- [ ] **Step 2: Write the app**
+
+`boilerplate/node/express/src/routes/health.js`:
+```js
+const { Router } = require('express');
+
+const router = Router();
+
+router.get('/health', (req, res) => {
+  res.json({ status: 'healthy' });
+});
+
+module.exports = router;
+```
+
+`boilerplate/node/express/src/app.js`:
+```js
+const express = require('express');
+const healthRouter = require('./routes/health');
+
+const app = express();
+
+app.get('/', (req, res) => {
+  res.json({ message: 'OK' });
+});
+
+app.use(healthRouter);
+
+module.exports = app;
+```
+
+`boilerplate/node/express/src/server.js`:
+```js
+require('dotenv').config();
+const app = require('./app');
+
+const port = process.env.PORT || 3001;
+
+app.listen(port, () => {
+  console.log(`Server listening on port ${port}`);
+});
+```
+
+- [ ] **Step 3: Write the failing test**
+
+`boilerplate/node/express/tests/app.test.js`:
+```js
+const request = require('supertest');
+const app = require('../src/app');
+
+describe('GET /', () => {
+  it('returns OK message', async () => {
+    const res = await request(app).get('/');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: 'OK' });
+  });
+});
+
+describe('GET /health', () => {
+  it('returns healthy status', async () => {
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'healthy' });
+  });
+});
+```
+
+- [ ] **Step 4: Install and run the test**
+
+Run:
+```bash
+cd boilerplate/node/express
+npm install
+npm test
+```
+Expected: FAIL initially only if deps aren't installed yet — install resolves that; after install, both tests PASS.
+
+- [ ] **Step 5: Add lint config, env, gitignore**
+
+`boilerplate/node/express/.eslintrc.json`:
+```json
+{
+  "env": { "node": true, "es2022": true, "jest": true },
+  "extends": "eslint:recommended",
+  "parserOptions": { "ecmaVersion": 2022, "sourceType": "script" }
+}
+```
+
+`boilerplate/node/express/.prettierrc`:
+```json
+{
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "es5"
+}
+```
+
+`boilerplate/node/express/.env.example`:
+```
+PORT=3001
+```
+
+`boilerplate/node/express/.gitignore`:
+```
+node_modules/
+.env
+coverage/
+```
+
+- [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/node/express/Dockerfile`:
+```dockerfile
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --omit=dev
+
+COPY . .
+
+EXPOSE 3001
+
+CMD ["node", "src/server.js"]
+```
+
+`boilerplate/node/express/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env
+```
+
+`boilerplate/node/express/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Express boilerplate — plain JavaScript, minimal routing, Jest tests.
+
+## Prerequisites
+- Node.js >= 20
+
+## Install
+\`\`\`bash
+npm install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+npm start
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:3001
+
+## Test
+\`\`\`bash
+npm test
+\`\`\`
+
+## Lint
+\`\`\`bash
+npm run lint
+\`\`\`
+```
+
+- [ ] **Step 7: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/node/express
+npm run lint
+npm start &
+sleep 1
+curl -s http://localhost:3001/ ; echo
+curl -s http://localhost:3001/health ; echo
+kill %1
+docker build -t boilerplate-node-express .
+```
+Expected: lint clean; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/node/express
+git commit -m "Add Express boilerplate"
+```
+
+---
+
+### Task 4: node/fastify
+
+**Files:**
+- Create: `boilerplate/node/fastify/package.json`
+- Create: `boilerplate/node/fastify/src/app.js`
+- Create: `boilerplate/node/fastify/src/server.js`
+- Create: `boilerplate/node/fastify/src/routes/health.js`
+- Create: `boilerplate/node/fastify/tests/app.test.js`
+- Create: `boilerplate/node/fastify/.env.example`
+- Create: `boilerplate/node/fastify/.gitignore`
+- Create: `boilerplate/node/fastify/.eslintrc.json`
+- Create: `boilerplate/node/fastify/.prettierrc`
+- Create: `boilerplate/node/fastify/Dockerfile`
+- Create: `boilerplate/node/fastify/docker-compose.yml`
+- Create: `boilerplate/node/fastify/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/node/fastify/`, key `node/fastify`
+
+- [ ] **Step 1: Create package.json**
+
+```bash
+mkdir -p boilerplate/node/fastify/src/routes boilerplate/node/fastify/tests
+```
+
+`boilerplate/node/fastify/package.json`:
+```json
+{
+  "name": "__PROJECT_NAME__",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "jest",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "fastify": "^4.28.1",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3"
+  }
+}
+```
+
+- [ ] **Step 2: Write the app**
+
+`boilerplate/node/fastify/src/routes/health.js`:
+```js
+async function healthRoutes(fastify) {
+  fastify.get('/health', async () => ({ status: 'healthy' }));
+}
+
+module.exports = healthRoutes;
+```
+
+`boilerplate/node/fastify/src/app.js`:
+```js
+const fastify = require('fastify');
+const healthRoutes = require('./routes/health');
+
+function buildApp() {
+  const app = fastify();
+
+  app.get('/', async () => ({ message: 'OK' }));
+  app.register(healthRoutes);
+
+  return app;
+}
+
+module.exports = buildApp;
+```
+
+`boilerplate/node/fastify/src/server.js`:
+```js
+require('dotenv').config();
+const buildApp = require('./app');
+
+const port = process.env.PORT || 3003;
+const app = buildApp();
+
+app.listen({ port, host: '0.0.0.0' }, (err) => {
+  if (err) {
+    console.error(err);
+    process.exit(1);
+  }
+});
+```
+
+- [ ] **Step 3: Write the failing test**
+
+`boilerplate/node/fastify/tests/app.test.js`:
+```js
+const buildApp = require('../src/app');
+
+describe('GET /', () => {
+  it('returns OK message', async () => {
+    const app = buildApp();
+    const res = await app.inject({ method: 'GET', url: '/' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ message: 'OK' });
+  });
+});
+
+describe('GET /health', () => {
+  it('returns healthy status', async () => {
+    const app = buildApp();
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: 'healthy' });
+  });
+});
+```
+
+- [ ] **Step 4: Install and run the test**
+
+Run:
+```bash
+cd boilerplate/node/fastify
+npm install
+npm test
+```
+Expected: both tests PASS.
+
+- [ ] **Step 5: Add lint config, env, gitignore**
+
+`boilerplate/node/fastify/.eslintrc.json`:
+```json
+{
+  "env": { "node": true, "es2022": true, "jest": true },
+  "extends": "eslint:recommended",
+  "parserOptions": { "ecmaVersion": 2022, "sourceType": "script" }
+}
+```
+
+`boilerplate/node/fastify/.prettierrc`:
+```json
+{
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "es5"
+}
+```
+
+`boilerplate/node/fastify/.env.example`:
+```
+PORT=3003
+```
+
+`boilerplate/node/fastify/.gitignore`:
+```
+node_modules/
+.env
+coverage/
+```
+
+- [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/node/fastify/Dockerfile`:
+```dockerfile
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --omit=dev
+
+COPY . .
+
+EXPOSE 3003
+
+CMD ["node", "src/server.js"]
+```
+
+`boilerplate/node/fastify/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "3003:3003"
+    env_file:
+      - .env
+```
+
+`boilerplate/node/fastify/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Fastify boilerplate — plain JavaScript, plugin-based routing, Jest tests.
+
+## Prerequisites
+- Node.js >= 20
+
+## Install
+\`\`\`bash
+npm install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+npm start
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:3003
+
+## Test
+\`\`\`bash
+npm test
+\`\`\`
+
+## Lint
+\`\`\`bash
+npm run lint
+\`\`\`
+```
+
+- [ ] **Step 7: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/node/fastify
+npm run lint
+npm start &
+sleep 1
+curl -s http://localhost:3003/ ; echo
+curl -s http://localhost:3003/health ; echo
+kill %1
+docker build -t boilerplate-node-fastify .
+```
+Expected: lint clean; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/node/fastify
+git commit -m "Add Fastify boilerplate"
+```
+
+---
+
+### Task 5: node/nestjs
+
+**Files:**
+- Generate via Nest CLI into: `boilerplate/node/nestjs/`
+- Modify: `boilerplate/node/nestjs/src/app.controller.ts`
+- Modify: `boilerplate/node/nestjs/src/app.controller.spec.ts`
+- Modify: `boilerplate/node/nestjs/src/main.ts`
+- Modify: `boilerplate/node/nestjs/package.json`
+- Create: `boilerplate/node/nestjs/.env.example`
+- Create: `boilerplate/node/nestjs/Dockerfile`
+- Create: `boilerplate/node/nestjs/docker-compose.yml`
+- Replace: `boilerplate/node/nestjs/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/node/nestjs/`, key `node/nestjs`. This boilerplate is TypeScript (only exception to the plain-JS constraint).
+
+- [ ] **Step 1: Generate the Nest project**
+
+```bash
+cd boilerplate/node
+npx -y @nestjs/cli@latest new nestjs --package-manager npm --skip-git
+cd ../..
+```
+Expected: `boilerplate/node/nestjs/` is created with Nest's default structure (src/app.module.ts, app.controller.ts, app.service.ts, main.ts, test/, default Jest config).
+
+- [ ] **Step 2: Add the health endpoint**
+
+Modify `boilerplate/node/nestjs/src/app.controller.ts` to add a `health` method:
+```ts
+import { Controller, Get } from '@nestjs/common';
+import { AppService } from './app.service';
+
+@Controller()
+export class AppController {
+  constructor(private readonly appService: AppService) {}
+
+  @Get()
+  getHello(): string {
+    return this.appService.getHello();
+  }
+
+  @Get('health')
+  getHealth(): { status: string } {
+    return { status: 'healthy' };
+  }
+}
+```
+
+- [ ] **Step 3: Write the failing test for it**
+
+Modify `boilerplate/node/nestjs/src/app.controller.spec.ts` to add a test alongside the existing default one:
+```ts
+import { Test, TestingModule } from '@nestjs/testing';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+
+describe('AppController', () => {
+  let appController: AppController;
+
+  beforeEach(async () => {
+    const app: TestingModule = await Test.createTestingModule({
+      controllers: [AppController],
+      providers: [AppService],
+    }).compile();
+
+    appController = app.get<AppController>(AppController);
+  });
+
+  describe('root', () => {
+    it('should return "Hello World!"', () => {
+      expect(appController.getHello()).toBe('Hello World!');
+    });
+  });
+
+  describe('health', () => {
+    it('should return a healthy status', () => {
+      expect(appController.getHealth()).toEqual({ status: 'healthy' });
+    });
+  });
+});
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/node/nestjs
+npm test
+```
+Expected: both tests PASS.
+
+- [ ] **Step 5: Wire up PORT via env**
+
+```bash
+cd boilerplate/node/nestjs
+npm install dotenv
+```
+
+Modify `boilerplate/node/nestjs/src/main.ts`:
+```ts
+import 'dotenv/config';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const port = process.env.PORT || 3002;
+  await app.listen(port);
+}
+bootstrap();
+```
+
+- [ ] **Step 6: Apply the project-name placeholder and add .env.example**
+
+In `boilerplate/node/nestjs/package.json`, change `"name": "nestjs"` to `"name": "__PROJECT_NAME__"`.
+
+`boilerplate/node/nestjs/.env.example`:
+```
+PORT=3002
+```
+
+- [ ] **Step 7: Run lint**
+
+Run:
+```bash
+cd boilerplate/node/nestjs
+npm run lint
+```
+Expected: no errors (Nest's generated ESLint config covers this by default).
+
+- [ ] **Step 8: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/node/nestjs/Dockerfile`:
+```dockerfile
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM node:20-alpine
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+COPY package*.json ./
+EXPOSE 3002
+CMD ["node", "dist/main"]
+```
+
+`boilerplate/node/nestjs/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "3002:3002"
+    env_file:
+      - .env
+```
+
+`boilerplate/node/nestjs/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+NestJS boilerplate, generated via the Nest CLI, with a `/health` endpoint added.
+TypeScript (Nest's only supported language).
+
+## Prerequisites
+- Node.js >= 20
+
+## Install
+\`\`\`bash
+npm install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+npm run start:dev
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:3002 and http://localhost:3002/health
+
+## Test
+\`\`\`bash
+npm test
+\`\`\`
+
+## Lint
+\`\`\`bash
+npm run lint
+\`\`\`
+
+See the [NestJS documentation](https://docs.nestjs.com) for everything else.
+```
+
+- [ ] **Step 9: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/node/nestjs
+cp .env.example .env
+npm run start:dev &
+sleep 3
+curl -s http://localhost:3002/ ; echo
+curl -s http://localhost:3002/health ; echo
+kill %1
+docker build -t boilerplate-node-nestjs .
+```
+Expected: curl `/` returns `Hello World!`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add boilerplate/node/nestjs
+git commit -m "Add NestJS boilerplate"
+```
+
+---
+
+### Task 6: python/flask
+
+**Files:**
+- Create: `boilerplate/python/flask/requirements.txt`
+- Create: `boilerplate/python/flask/requirements-dev.txt`
+- Create: `boilerplate/python/flask/app/__init__.py`
+- Create: `boilerplate/python/flask/app/routes.py`
+- Create: `boilerplate/python/flask/wsgi.py`
+- Create: `boilerplate/python/flask/tests/test_routes.py`
+- Create: `boilerplate/python/flask/.env.example`
+- Create: `boilerplate/python/flask/.gitignore`
+- Create: `boilerplate/python/flask/pyproject.toml`
+- Create: `boilerplate/python/flask/Dockerfile`
+- Create: `boilerplate/python/flask/docker-compose.yml`
+- Create: `boilerplate/python/flask/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/python/flask/`, key `python/flask`
+
+- [ ] **Step 1: Create the app package**
+
+```bash
+mkdir -p boilerplate/python/flask/app boilerplate/python/flask/tests
+touch boilerplate/python/flask/app/__init__.py
+```
+
+`boilerplate/python/flask/app/routes.py`:
+```python
+from flask import Blueprint, jsonify
+
+bp = Blueprint("main", __name__)
+
+
+@bp.route("/")
+def index():
+    return jsonify({"message": "OK"})
+
+
+@bp.route("/health")
+def health():
+    return jsonify({"status": "healthy"})
+```
+
+`boilerplate/python/flask/app/__init__.py`:
+```python
+from flask import Flask
+
+from app.routes import bp
+
+
+def create_app():
+    app = Flask(__name__)
+    app.register_blueprint(bp)
+    return app
+```
+
+`boilerplate/python/flask/wsgi.py`:
+```python
+import os
+
+from app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5001))
+    app.run(host="0.0.0.0", port=port)
+```
+
+- [ ] **Step 2: Write the failing test**
+
+`boilerplate/python/flask/tests/test_routes.py`:
+```python
+from app import create_app
+
+
+def test_index_returns_ok_message():
+    client = create_app().test_client()
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.get_json() == {"message": "OK"}
+
+
+def test_health_returns_healthy_status():
+    client = create_app().test_client()
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "healthy"}
+```
+
+- [ ] **Step 3: Add requirements and install**
+
+`boilerplate/python/flask/requirements.txt`:
+```
+flask==3.0.3
+python-dotenv==1.0.1
+```
+
+`boilerplate/python/flask/requirements-dev.txt`:
+```
+pytest==8.2.2
+ruff==0.5.0
+black==24.4.2
+```
+
+Run:
+```bash
+cd boilerplate/python/flask
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/python/flask
+source .venv/bin/activate
+PYTHONPATH=. pytest
+```
+Expected: both tests PASS.
+
+- [ ] **Step 5: Add lint config, env, gitignore**
+
+`boilerplate/python/flask/pyproject.toml`:
+```toml
+[tool.ruff]
+line-length = 100
+
+[tool.black]
+line-length = 100
+```
+
+`boilerplate/python/flask/.env.example`:
+```
+PORT=5001
+```
+
+`boilerplate/python/flask/.gitignore`:
+```
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.venv/
+```
+
+- [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/python/flask/Dockerfile`:
+```dockerfile
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+EXPOSE 5001
+
+CMD ["python", "wsgi.py"]
+```
+
+`boilerplate/python/flask/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "5001:5001"
+    env_file:
+      - .env
+```
+
+`boilerplate/python/flask/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Flask boilerplate — app-factory pattern, blueprint routing, Pytest tests.
+
+## Prerequisites
+- Python >= 3.12
+
+## Install
+\`\`\`bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+python wsgi.py
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:5001
+
+## Test
+\`\`\`bash
+PYTHONPATH=. pytest
+\`\`\`
+
+## Lint
+\`\`\`bash
+ruff check .
+black --check .
+\`\`\`
+```
+
+- [ ] **Step 7: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/python/flask
+source .venv/bin/activate
+ruff check .
+black --check .
+cp .env.example .env
+python wsgi.py &
+sleep 1
+curl -s http://localhost:5001/ ; echo
+curl -s http://localhost:5001/health ; echo
+kill %1
+docker build -t boilerplate-python-flask .
+```
+Expected: lint clean; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/python/flask
+git commit -m "Add Flask boilerplate"
+```
+
+---
+
+### Task 7: python/fastapi
+
+**Files:**
+- Create: `boilerplate/python/fastapi/requirements.txt`
+- Create: `boilerplate/python/fastapi/requirements-dev.txt`
+- Create: `boilerplate/python/fastapi/app/__init__.py`
+- Create: `boilerplate/python/fastapi/app/main.py`
+- Create: `boilerplate/python/fastapi/app/schemas.py`
+- Create: `boilerplate/python/fastapi/app/routers/__init__.py`
+- Create: `boilerplate/python/fastapi/app/routers/health.py`
+- Create: `boilerplate/python/fastapi/tests/test_main.py`
+- Create: `boilerplate/python/fastapi/.env.example`
+- Create: `boilerplate/python/fastapi/.gitignore`
+- Create: `boilerplate/python/fastapi/pyproject.toml`
+- Create: `boilerplate/python/fastapi/Dockerfile`
+- Create: `boilerplate/python/fastapi/docker-compose.yml`
+- Create: `boilerplate/python/fastapi/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/python/fastapi/`, key `python/fastapi`
+
+- [ ] **Step 1: Create the app package**
+
+```bash
+mkdir -p boilerplate/python/fastapi/app/routers boilerplate/python/fastapi/tests
+touch boilerplate/python/fastapi/app/__init__.py boilerplate/python/fastapi/app/routers/__init__.py
+```
+
+`boilerplate/python/fastapi/app/schemas.py`:
+```python
+from pydantic import BaseModel
+
+
+class Message(BaseModel):
+    message: str
+
+
+class HealthStatus(BaseModel):
+    status: str
+```
+
+`boilerplate/python/fastapi/app/routers/health.py`:
+```python
+from fastapi import APIRouter
+
+from app.schemas import HealthStatus
+
+router = APIRouter()
+
+
+@router.get("/health", response_model=HealthStatus)
+def health():
+    return HealthStatus(status="healthy")
+```
+
+`boilerplate/python/fastapi/app/main.py`:
+```python
+from fastapi import FastAPI
+
+from app.routers.health import router as health_router
+from app.schemas import Message
+
+app = FastAPI()
+app.include_router(health_router)
+
+
+@app.get("/", response_model=Message)
+def root():
+    return Message(message="OK")
+```
+
+- [ ] **Step 2: Write the failing test**
+
+`boilerplate/python/fastapi/tests/test_main.py`:
+```python
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_root_returns_ok_message():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json() == {"message": "OK"}
+
+
+def test_health_returns_healthy_status():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "healthy"}
+```
+
+- [ ] **Step 3: Add requirements and install**
+
+`boilerplate/python/fastapi/requirements.txt`:
+```
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+python-dotenv==1.0.1
+```
+
+`boilerplate/python/fastapi/requirements-dev.txt`:
+```
+pytest==8.2.2
+httpx==0.27.0
+ruff==0.5.0
+black==24.4.2
+```
+
+Run:
+```bash
+cd boilerplate/python/fastapi
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/python/fastapi
+source .venv/bin/activate
+PYTHONPATH=. pytest
+```
+Expected: both tests PASS.
+
+- [ ] **Step 5: Add lint config, env, gitignore**
+
+`boilerplate/python/fastapi/pyproject.toml`:
+```toml
+[tool.ruff]
+line-length = 100
+
+[tool.black]
+line-length = 100
+```
+
+`boilerplate/python/fastapi/.env.example`:
+```
+PORT=5002
+```
+
+`boilerplate/python/fastapi/.gitignore`:
+```
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.venv/
+```
+
+- [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/python/fastapi/Dockerfile`:
+```dockerfile
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+EXPOSE 5002
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5002"]
+```
+
+`boilerplate/python/fastapi/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "5002:5002"
+    env_file:
+      - .env
+```
+
+`boilerplate/python/fastapi/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+FastAPI boilerplate — routers, Pydantic schemas, Pytest + httpx tests, auto-generated
+docs at `/docs`.
+
+## Prerequisites
+- Python >= 3.12
+
+## Install
+\`\`\`bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+uvicorn app.main:app --reload --port 5002
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:5002 and http://localhost:5002/docs
+
+## Test
+\`\`\`bash
+PYTHONPATH=. pytest
+\`\`\`
+
+## Lint
+\`\`\`bash
+ruff check .
+black --check .
+\`\`\`
+```
+
+- [ ] **Step 7: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/python/fastapi
+source .venv/bin/activate
+ruff check .
+black --check .
+cp .env.example .env
+uvicorn app.main:app --port 5002 &
+sleep 1
+curl -s http://localhost:5002/ ; echo
+curl -s http://localhost:5002/health ; echo
+kill %1
+docker build -t boilerplate-python-fastapi .
+```
+Expected: lint clean; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/python/fastapi
+git commit -m "Add FastAPI boilerplate"
+```
+
+---
+
+### Task 8: go/gin
+
+**Files:**
+- Create: `boilerplate/go/gin/go.mod`
+- Create: `boilerplate/go/gin/main.go`
+- Create: `boilerplate/go/gin/handlers.go`
+- Create: `boilerplate/go/gin/handlers_test.go`
+- Create: `boilerplate/go/gin/.env.example`
+- Create: `boilerplate/go/gin/.gitignore`
+- Create: `boilerplate/go/gin/.golangci.yml`
+- Create: `boilerplate/go/gin/Dockerfile`
+- Create: `boilerplate/go/gin/docker-compose.yml`
+- Create: `boilerplate/go/gin/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/go/gin/`, key `go/gin`. Everything lives in `package main` (no internal imports), so `new-project.sh` only needs `go mod edit -module` — no source rewriting.
+
+- [ ] **Step 1: Initialize the module**
+
+```bash
+mkdir -p boilerplate/go/gin
+cd boilerplate/go/gin
+go mod init app
+go get github.com/gin-gonic/gin@v1.10.0
+cd ../../..
+```
+
+- [ ] **Step 2: Write the handlers**
+
+`boilerplate/go/gin/handlers.go`:
+```go
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func rootHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"message": "OK"})
+}
+
+func healthHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "healthy"})
+}
+```
+
+`boilerplate/go/gin/main.go`:
+```go
+package main
+
+import (
+	"log"
+	"os"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	router := gin.Default()
+	router.GET("/", rootHandler)
+	router.GET("/health", healthHandler)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8081"
+	}
+
+	log.Fatal(router.Run(":" + port))
+}
+```
+
+- [ ] **Step 3: Write the failing test**
+
+`boilerplate/go/gin/handlers_test.go`:
+```go
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
+
+func TestRootHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/", rootHandler)
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", rec.Code)
+	}
+	if rec.Body.String() != `{"message":"OK"}` {
+		t.Fatalf("unexpected body: %s", rec.Body.String())
+	}
+}
+
+func TestHealthHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/health", healthHandler)
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", rec.Code)
+	}
+	if rec.Body.String() != `{"status":"healthy"}` {
+		t.Fatalf("unexpected body: %s", rec.Body.String())
+	}
+}
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/go/gin
+go mod tidy
+go test ./...
+```
+Expected: both tests PASS.
+
+- [ ] **Step 5: Add lint config, env, gitignore**
+
+`boilerplate/go/gin/.golangci.yml`:
+```yaml
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+```
+
+`boilerplate/go/gin/.env.example`:
+```
+PORT=8081
+```
+
+`boilerplate/go/gin/.gitignore`:
+```
+/app
+.env
+```
+
+- [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/go/gin/Dockerfile`:
+```dockerfile
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go build -o server .
+
+FROM alpine:3.20
+WORKDIR /app
+COPY --from=build /app/server .
+EXPOSE 8081
+CMD ["./server"]
+```
+
+`boilerplate/go/gin/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8081:8081"
+    env_file:
+      - .env
+```
+
+`boilerplate/go/gin/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Gin boilerplate — single `main` package, standard `go test`.
+
+## Prerequisites
+- Go >= 1.22
+
+## Install
+\`\`\`bash
+go mod download
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+go run .
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8081
+
+## Test
+\`\`\`bash
+go test ./...
+\`\`\`
+
+## Lint
+\`\`\`bash
+gofmt -l .
+\`\`\`
+```
+
+- [ ] **Step 7: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/go/gin
+gofmt -l .
+cp .env.example .env
+go run . &
+sleep 1
+curl -s http://localhost:8081/ ; echo
+curl -s http://localhost:8081/health ; echo
+kill %1
+docker build -t boilerplate-go-gin .
+```
+Expected: `gofmt -l .` prints nothing (already formatted); curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/go/gin
+git commit -m "Add Gin boilerplate"
+```
+
+---
+
+### Task 9: go/fiber
+
+**Files:**
+- Create: `boilerplate/go/fiber/go.mod`
+- Create: `boilerplate/go/fiber/main.go`
+- Create: `boilerplate/go/fiber/handlers.go`
+- Create: `boilerplate/go/fiber/handlers_test.go`
+- Create: `boilerplate/go/fiber/.env.example`
+- Create: `boilerplate/go/fiber/.gitignore`
+- Create: `boilerplate/go/fiber/.golangci.yml`
+- Create: `boilerplate/go/fiber/Dockerfile`
+- Create: `boilerplate/go/fiber/docker-compose.yml`
+- Create: `boilerplate/go/fiber/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/go/fiber/`, key `go/fiber`. Same `package main`, no-internal-import convention as Task 8.
+
+- [ ] **Step 1: Initialize the module**
+
+```bash
+mkdir -p boilerplate/go/fiber
+cd boilerplate/go/fiber
+go mod init app
+go get github.com/gofiber/fiber/v2@v2.52.5
+cd ../../..
+```
+
+- [ ] **Step 2: Write the handlers**
+
+`boilerplate/go/fiber/handlers.go`:
+```go
+package main
+
+import "github.com/gofiber/fiber/v2"
+
+func rootHandler(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"message": "OK"})
+}
+
+func healthHandler(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{"status": "healthy"})
+}
+```
+
+`boilerplate/go/fiber/main.go`:
+```go
+package main
+
+import (
+	"os"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+func main() {
+	app := fiber.New()
+
+	app.Get("/", rootHandler)
+	app.Get("/health", healthHandler)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8082"
+	}
+
+	if err := app.Listen(":" + port); err != nil {
+		panic(err)
+	}
+}
+```
+
+- [ ] **Step 3: Write the failing test**
+
+`boilerplate/go/fiber/handlers_test.go`:
+```go
+package main
+
+import (
+	"io"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+func TestRootHandler(t *testing.T) {
+	app := fiber.New()
+	app.Get("/", rootHandler)
+
+	req := httptest.NewRequest("GET", "/", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != `{"message":"OK"}` {
+		t.Fatalf("unexpected body: %s", body)
+	}
+}
+
+func TestHealthHandler(t *testing.T) {
+	app := fiber.New()
+	app.Get("/health", healthHandler)
+
+	req := httptest.NewRequest("GET", "/health", nil)
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != `{"status":"healthy"}` {
+		t.Fatalf("unexpected body: %s", body)
+	}
+}
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/go/fiber
+go mod tidy
+go test ./...
+```
+Expected: both tests PASS.
+
+- [ ] **Step 5: Add lint config, env, gitignore**
+
+`boilerplate/go/fiber/.golangci.yml`:
+```yaml
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+```
+
+`boilerplate/go/fiber/.env.example`:
+```
+PORT=8082
+```
+
+`boilerplate/go/fiber/.gitignore`:
+```
+/app
+.env
+```
+
+- [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/go/fiber/Dockerfile`:
+```dockerfile
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN go build -o server .
+
+FROM alpine:3.20
+WORKDIR /app
+COPY --from=build /app/server .
+EXPOSE 8082
+CMD ["./server"]
+```
+
+`boilerplate/go/fiber/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8082:8082"
+    env_file:
+      - .env
+```
+
+`boilerplate/go/fiber/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Fiber boilerplate — single `main` package, standard `go test`.
+
+## Prerequisites
+- Go >= 1.22
+
+## Install
+\`\`\`bash
+go mod download
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+go run .
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8082
+
+## Test
+\`\`\`bash
+go test ./...
+\`\`\`
+
+## Lint
+\`\`\`bash
+gofmt -l .
+\`\`\`
+```
+
+- [ ] **Step 7: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/go/fiber
+gofmt -l .
+cp .env.example .env
+go run . &
+sleep 1
+curl -s http://localhost:8082/ ; echo
+curl -s http://localhost:8082/health ; echo
+kill %1
+docker build -t boilerplate-go-fiber .
+```
+Expected: `gofmt -l .` prints nothing; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add boilerplate/go/fiber
+git commit -m "Add Fiber boilerplate"
+```
+
+---
+
+### Task 10: frontend/react
+
+**Files:**
+- Generate via Vite into: `boilerplate/frontend/react/`
+- Replace: `boilerplate/frontend/react/src/App.jsx`
+- Modify: `boilerplate/frontend/react/vite.config.js`
+- Create: `boilerplate/frontend/react/src/setupTests.js`
+- Create: `boilerplate/frontend/react/src/App.test.jsx`
+- Modify: `boilerplate/frontend/react/package.json`
+- Modify: `boilerplate/frontend/react/index.html`
+- Create: `boilerplate/frontend/react/.env.example`
+- Create: `boilerplate/frontend/react/Dockerfile`
+- Create: `boilerplate/frontend/react/docker-compose.yml`
+- Replace: `boilerplate/frontend/react/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/frontend/react/`, key `frontend/react`
+
+- [ ] **Step 1: Generate the Vite project**
+
+```bash
+mkdir -p boilerplate/frontend/react
+cd boilerplate/frontend/react
+npm create vite@latest . -- --template react
+cd ../../..
+```
+If prompted about anything (e.g. overwriting an empty directory), accept the default/yes.
+Expected: Vite's default React template is scaffolded (package.json, vite.config.js, index.html, src/App.jsx, src/main.jsx, eslint.config.js).
+
+- [ ] **Step 2: Replace the demo app with a minimal one**
+
+`boilerplate/frontend/react/src/App.jsx`:
+```jsx
+function App() {
+  return (
+    <div>
+      <h1>__PROJECT_NAME__</h1>
+      <p>status: healthy</p>
+    </div>
+  )
+}
+
+export default App
+```
+
+Remove the now-unused default assets:
+```bash
+rm -f boilerplate/frontend/react/src/App.css boilerplate/frontend/react/src/assets/react.svg boilerplate/frontend/react/public/vite.svg
+rmdir boilerplate/frontend/react/src/assets 2>/dev/null || true
+```
+Remove the `import './App.css'` line from `src/App.jsx` if the template added one (it isn't in the version above, so nothing further to do there). Also remove any `import reactLogo` / `import viteLogo` lines left in `src/App.jsx` — the file above has none.
+
+- [ ] **Step 3: Write the failing test**
+
+Install test dependencies:
+```bash
+cd boilerplate/frontend/react
+npm install -D vitest @testing-library/react @testing-library/jest-dom jsdom
+```
+
+`boilerplate/frontend/react/src/setupTests.js`:
+```js
+import '@testing-library/jest-dom'
+```
+
+`boilerplate/frontend/react/src/App.test.jsx`:
+```jsx
+import { render, screen } from '@testing-library/react'
+import { describe, it, expect } from 'vitest'
+import App from './App'
+
+describe('App', () => {
+  it('renders the status message', () => {
+    render(<App />)
+    expect(screen.getByText('status: healthy')).toBeInTheDocument()
+  })
+})
+```
+
+Modify `boilerplate/frontend/react/vite.config.js` to add the test config:
+```js
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/setupTests.js'],
+  },
+})
+```
+
+Add to `boilerplate/frontend/react/package.json` scripts:
+```json
+"test": "vitest run"
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/frontend/react
+npm test
+```
+Expected: PASS.
+
+- [ ] **Step 5: Apply the project-name placeholder**
+
+In `boilerplate/frontend/react/package.json`, change `"name": "react"` (or whatever Vite set it to) to `"name": "__PROJECT_NAME__"`.
+
+In `boilerplate/frontend/react/index.html`, change `<title>Vite + React</title>` to `<title>__PROJECT_NAME__</title>`.
+
+- [ ] **Step 6: Run lint**
+
+Run:
+```bash
+cd boilerplate/frontend/react
+npm run lint
+```
+Expected: no errors (fix any raised by the App.jsx rewrite — the generated `eslint.config.js` ships with the template).
+
+- [ ] **Step 7: Add .env.example, Dockerfile, docker-compose.yml, README**
+
+`boilerplate/frontend/react/.env.example`:
+```
+VITE_API_URL=http://localhost:3001
+```
+
+`boilerplate/frontend/react/Dockerfile`:
+```dockerfile
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+```
+
+`boilerplate/frontend/react/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "5173:80"
+```
+
+`boilerplate/frontend/react/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+React boilerplate, generated via `npm create vite@latest`, trimmed to a minimal starter.
+
+## Prerequisites
+- Node.js >= 20
+
+## Install
+\`\`\`bash
+npm install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+npm run dev
+\`\`\`
+Visit http://localhost:5173
+
+## Build + serve via Docker
+\`\`\`bash
+docker compose up --build
+\`\`\`
+Visit http://localhost:5173
+
+## Test
+\`\`\`bash
+npm test
+\`\`\`
+
+## Lint
+\`\`\`bash
+npm run lint
+\`\`\`
+```
+
+- [ ] **Step 8: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/frontend/react
+npm run build
+npm run dev &
+sleep 1
+curl -s http://localhost:5173/ | grep -q "status: healthy" && echo "dev server OK"
+kill %1
+docker build -t boilerplate-frontend-react .
+```
+Expected: build succeeds; dev server serves the page containing "status: healthy"; Docker image builds.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add boilerplate/frontend/react
+git commit -m "Add React (Vite) boilerplate"
+```
+
+---
+
+### Task 11: frontend/nextjs
+
+**Files:**
+- Generate via create-next-app into: `boilerplate/frontend/nextjs/`
+- Replace: `boilerplate/frontend/nextjs/app/page.js`
+- Create: `boilerplate/frontend/nextjs/app/api/health/route.js`
+- Create: `boilerplate/frontend/nextjs/jest.config.js`
+- Create: `boilerplate/frontend/nextjs/jest.setup.js`
+- Create: `boilerplate/frontend/nextjs/__tests__/page.test.jsx`
+- Modify: `boilerplate/frontend/nextjs/package.json`
+- Create: `boilerplate/frontend/nextjs/.env.example`
+- Create: `boilerplate/frontend/nextjs/Dockerfile`
+- Create: `boilerplate/frontend/nextjs/docker-compose.yml`
+- Replace: `boilerplate/frontend/nextjs/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/frontend/nextjs/`, key `frontend/nextjs`
+
+- [ ] **Step 1: Generate the Next.js project**
+
+```bash
+mkdir -p boilerplate/frontend/nextjs
+cd boilerplate/frontend/nextjs
+npx create-next-app@latest . --js --app --eslint --no-tailwind --no-src-dir --import-alias "@/*" --use-npm
+cd ../../..
+```
+If any prompt still appears despite the flags, accept the shown default.
+Expected: Next.js App Router project scaffolded (app/page.js, app/layout.js, package.json, eslint config).
+
+- [ ] **Step 2: Replace the home page and add the health route**
+
+`boilerplate/frontend/nextjs/app/page.js`:
+```jsx
+export default function Home() {
+  return (
+    <main>
+      <h1>__PROJECT_NAME__</h1>
+      <p>status: healthy</p>
+    </main>
+  )
+}
+```
+
+```bash
+mkdir -p boilerplate/frontend/nextjs/app/api/health
+```
+
+`boilerplate/frontend/nextjs/app/api/health/route.js`:
+```js
+export async function GET() {
+  return Response.json({ status: 'healthy' })
+}
+```
+
+- [ ] **Step 3: Write the failing test**
+
+Install test dependencies:
+```bash
+cd boilerplate/frontend/nextjs
+npm install -D jest @testing-library/react @testing-library/jest-dom jest-environment-jsdom
+```
+
+`boilerplate/frontend/nextjs/jest.setup.js`:
+```js
+import '@testing-library/jest-dom'
+```
+
+`boilerplate/frontend/nextjs/jest.config.js`:
+```js
+const nextJest = require('next/jest')
+
+const createJestConfig = nextJest({ dir: './' })
+
+const customJestConfig = {
+  testEnvironment: 'jsdom',
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+}
+
+module.exports = createJestConfig(customJestConfig)
+```
+
+```bash
+mkdir -p boilerplate/frontend/nextjs/__tests__
+```
+
+`boilerplate/frontend/nextjs/__tests__/page.test.jsx`:
+```jsx
+import { render, screen } from '@testing-library/react'
+import Home from '../app/page'
+
+describe('Home', () => {
+  it('renders the status message', () => {
+    render(<Home />)
+    expect(screen.getByText('status: healthy')).toBeInTheDocument()
+  })
+})
+```
+
+Add to `boilerplate/frontend/nextjs/package.json` scripts:
+```json
+"test": "jest"
+```
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/frontend/nextjs
+npm test
+```
+Expected: PASS.
+
+- [ ] **Step 5: Apply the project-name placeholder**
+
+In `boilerplate/frontend/nextjs/package.json`, change `"name"` to `"__PROJECT_NAME__"`.
+
+- [ ] **Step 6: Run lint**
+
+Run:
+```bash
+cd boilerplate/frontend/nextjs
+npm run lint
+```
+Expected: no errors.
+
+- [ ] **Step 7: Add .env.example, Dockerfile, docker-compose.yml, README**
+
+`boilerplate/frontend/nextjs/.env.example`:
+```
+PORT=3000
+```
+
+`boilerplate/frontend/nextjs/Dockerfile`:
+```dockerfile
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM node:20-alpine
+WORKDIR /app
+COPY --from=build /app/package*.json ./
+COPY --from=build /app/.next ./.next
+COPY --from=build /app/public ./public
+COPY --from=build /app/node_modules ./node_modules
+EXPOSE 3000
+CMD ["npm", "start"]
+```
+
+`boilerplate/frontend/nextjs/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+```
+
+`boilerplate/frontend/nextjs/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Next.js boilerplate, generated via `create-next-app` (App Router, JavaScript), with a
+`/api/health` route added.
+
+## Prerequisites
+- Node.js >= 20
+
+## Install
+\`\`\`bash
+npm install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+npm run dev
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:3000 and http://localhost:3000/api/health
+
+## Test
+\`\`\`bash
+npm test
+\`\`\`
+
+## Lint
+\`\`\`bash
+npm run lint
+\`\`\`
+```
+
+- [ ] **Step 8: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/frontend/nextjs
+npm run build
+npm run dev &
+sleep 2
+curl -s http://localhost:3000/ | grep -q "status: healthy" && echo "page OK"
+curl -s http://localhost:3000/api/health ; echo
+kill %1
+docker build -t boilerplate-frontend-nextjs .
+```
+Expected: build succeeds; page contains "status: healthy"; `/api/health` returns `{"status":"healthy"}`; Docker image builds.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add boilerplate/frontend/nextjs
+git commit -m "Add Next.js boilerplate"
+```
+
+---
+
+### Task 12: new-project.sh
+
+**Files:**
+- Create: `boilerplate/new-project.sh`
+
+**Interfaces:**
+- Consumes: the 11 boilerplate directories from Tasks 1–11 (tests against `node/express` and `go/gin` specifically)
+- Produces: an executable `boilerplate/new-project.sh <language>/<framework> <target-path> <project-name>` used by the user for all future client scaffolding
+
+- [ ] **Step 1: Write the script**
+
+`boilerplate/new-project.sh`:
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -ne 3 ]; then
+  echo "Usage: $0 <language>/<framework> <target-path> <project-name>" >&2
+  echo "Example: $0 node/express ~/claude/client-xyz-api client-xyz-api" >&2
+  exit 1
+fi
+
+SOURCE_KEY="$1"
+TARGET_PATH="$2"
+PROJECT_NAME="$3"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_PATH="$SCRIPT_DIR/$SOURCE_KEY"
+
+if [ ! -d "$SOURCE_PATH" ]; then
+  echo "Error: no boilerplate found at $SOURCE_PATH" >&2
+  exit 1
+fi
+
+if [ -e "$TARGET_PATH" ]; then
+  echo "Error: target path $TARGET_PATH already exists" >&2
+  exit 1
+fi
+
+mkdir -p "$TARGET_PATH"
+
+rsync -a \
+  --exclude 'node_modules' \
+  --exclude 'vendor' \
+  --exclude '.git' \
+  --exclude '__pycache__' \
+  --exclude '.venv' \
+  --exclude '.next' \
+  --exclude 'dist' \
+  --exclude 'build' \
+  "$SOURCE_PATH/" "$TARGET_PATH/"
+
+grep -rl '__PROJECT_NAME__' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
+  sed -i "s/__PROJECT_NAME__/$PROJECT_NAME/g" "$file"
+done
+
+if [[ "$SOURCE_KEY" == go/* ]]; then
+  (cd "$TARGET_PATH" && go mod edit -module "$PROJECT_NAME")
+fi
+
+(cd "$TARGET_PATH" && git init -q)
+
+echo ""
+echo "Created $PROJECT_NAME at $TARGET_PATH from $SOURCE_KEY"
+echo "Next steps:"
+echo "  cd $TARGET_PATH"
+echo "  cp .env.example .env"
+echo "  See README.md for install & run instructions."
+```
+
+```bash
+chmod +x boilerplate/new-project.sh
+```
+
+- [ ] **Step 2: Test against node/express**
+
+Run (using the session scratchpad directory for the throwaway test target):
+```bash
+SCRATCH="/tmp/claude-1000/-home-penyahpepijat-claude-boilerplate/da31ed96-01dc-4ce2-8b86-b48bd47221af/scratchpad/sample-express"
+rm -rf "$SCRATCH"
+cd boilerplate
+./new-project.sh node/express "$SCRATCH" sample-express
+grep -r '__PROJECT_NAME__' "$SCRATCH" || echo "no leftover placeholder"
+test -d "$SCRATCH/.git" && echo "git initialized"
+cd "$SCRATCH"
+npm install
+npm start &
+sleep 1
+curl -s http://localhost:3001/ ; echo
+kill %1
+cd ../../..
+rm -rf "$SCRATCH"
+```
+Expected: "no leftover placeholder"; "git initialized"; curl returns `{"message":"OK"}`; `package.json`'s `name` field reads `sample-express`.
+
+- [ ] **Step 3: Test against go/gin (module-name path)**
+
+Run:
+```bash
+SCRATCH="/tmp/claude-1000/-home-penyahpepijat-claude-boilerplate/da31ed96-01dc-4ce2-8b86-b48bd47221af/scratchpad/sample-gin"
+rm -rf "$SCRATCH"
+cd boilerplate
+./new-project.sh go/gin "$SCRATCH" sample-gin
+cd "$SCRATCH"
+head -1 go.mod
+go run . &
+sleep 1
+curl -s http://localhost:8081/ ; echo
+kill %1
+cd ../../..
+rm -rf "$SCRATCH"
+```
+Expected: `head -1 go.mod` prints `module sample-gin`; curl returns `{"message":"OK"}`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add boilerplate/new-project.sh
+git commit -m "Add new-project.sh scaffolding script"
+```
+
+---
+
+### Task 13: Root README.md index
+
+**Files:**
+- Create: `boilerplate/README.md`
+
+**Interfaces:**
+- Consumes: the final state of all 11 boilerplates (Tasks 1–11) and `new-project.sh` (Task 12), to document accurate ports and usage
+- Produces: the top-level entry point a human reads first
+
+- [ ] **Step 1: Write the index README**
+
+`boilerplate/README.md`:
+```markdown
+# Boilerplate Library
+
+Minimal, runnable starter templates — one per language/framework combination — used to
+scaffold new client projects via `new-project.sh`.
+
+## Boilerplates
+
+| Language | Framework | Key | Dev port |
+|---|---|---|---|
+| PHP | Laravel | `php/laravel` | 8000 |
+| PHP | Vanilla | `php/vanilla` | 8002 |
+| Node.js | Express | `node/express` | 3001 |
+| Node.js | NestJS | `node/nestjs` | 3002 |
+| Node.js | Fastify | `node/fastify` | 3003 |
+| Python | Flask | `python/flask` | 5001 |
+| Python | FastAPI | `python/fastapi` | 5002 |
+| Go | Gin | `go/gin` | 8081 |
+| Go | Fiber | `go/fiber` | 8082 |
+| Frontend | React (Vite) | `frontend/react` | 5173 |
+| Frontend | Next.js | `frontend/nextjs` | 3000 |
+
+Each boilerplate includes: a minimal runnable app, `.env.example`, `.gitignore`,
+`README.md`, `Dockerfile` + `docker-compose.yml`, lint/format config, and one passing
+example test.
+
+## Starting a new project
+
+```bash
+./new-project.sh <key> <target-path> <project-name>
+
+# Example
+./new-project.sh node/express ~/claude/client-xyz-api client-xyz-api
+```
+
+This copies the chosen boilerplate to `<target-path>`, substitutes the project name
+everywhere it's needed, and runs `git init` in the new directory. It does not install
+dependencies for you — follow the copied project's own `README.md` for that.
+```
+
+- [ ] **Step 2: Read it back to confirm it renders as intended**
+
+Read `boilerplate/README.md` and confirm the table and code fences are well-formed.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add boilerplate/README.md
+git commit -m "Add root README index for the boilerplate library"
+```
