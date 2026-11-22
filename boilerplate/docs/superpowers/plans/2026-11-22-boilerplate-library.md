@@ -2905,6 +2905,17 @@ mkdir -p boilerplate/dotnet/aspnetcore/tests/App.Tests
     <InternalsVisibleTo Include="App.Tests" />
   </ItemGroup>
 
+  <!--
+    Without this, the SDK's default recursive glob also pulls tests/App.Tests/*.cs into
+    THIS project's own compile list (since it's nested under App.csproj's directory),
+    causing CS0234/CS0246 build errors. Discovered during implementation.
+  -->
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
+    <Content Remove="tests/**/*" />
+    <None Remove="tests/**/*" />
+  </ItemGroup>
+
 </Project>
 ```
 
