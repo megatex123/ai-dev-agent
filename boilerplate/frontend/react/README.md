@@ -3,7 +3,7 @@
 React boilerplate, generated via `npm create vite@latest`, trimmed to a minimal starter.
 
 ## Prerequisites
-- Node.js >= 20
+- Node.js >= 22 (vitest/jsdom/testing-library require it; the Docker build itself only needs >= 20 since it never runs tests)
 
 ## Install
 ```bash
