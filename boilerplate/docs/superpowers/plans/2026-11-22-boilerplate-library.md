@@ -2,21 +2,23 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build 11 minimal, runnable starter boilerplates (PHP, Node, Python, Go, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+**Goal:** Build 12 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
 
-**Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js); unopinionated frameworks are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
+**Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, ASP.NET Core); unopinionated frameworks are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
 
-**Tech Stack:** PHP 8.3 (Laravel 11, vanilla + PHPUnit + PHP-CS-Fixer), Node 20 (Express, NestJS, Fastify — plain JS except NestJS which is TS, Jest), Python 3.12 (Flask, FastAPI — Pytest, Ruff, Black), Go 1.22 (Gin, Fiber), React 18 (Vite, Vitest), Next.js (App Router, Jest). Docker for all.
+**Tech Stack:** PHP 8.3 (Laravel current-stable, vanilla + PHPUnit + PHP-CS-Fixer), Node 20 (Express, NestJS, Fastify — plain JS except NestJS which is TS, Jest), Python 3.12 (Flask, FastAPI — Pytest, Ruff, Black), Go 1.22 (Gin, Fiber), .NET 8 (ASP.NET Core minimal API, xUnit), React 18 (Vite, Vitest), Next.js (App Router, Jest). Docker for all — .NET is generated and verified entirely inside Docker since the SDK isn't installed on the host.
 
 ## Global Constraints
 
 - Node/frontend boilerplates (Express, Fastify, React, Next.js) are plain JavaScript, not TypeScript. NestJS stays TypeScript — the Nest CLI has no JS target.
-- No `node_modules/`, `vendor/`, `__pycache__/`, or build output (`dist/`, `.next/`, `build/`) is ever committed in any boilerplate — each gets a `.gitignore` excluding them.
+- No `node_modules/`, `vendor/`, `__pycache__/`, `bin/`/`obj/` (.NET), or build output (`dist/`, `.next/`, `build/`) is ever committed in any boilerplate — each gets a `.gitignore` excluding them.
 - Every boilerplate ships exactly these standard files: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, a lint/format config, and one example test that passes.
-- Project-name placeholder: `__PROJECT_NAME__` is used verbatim in `package.json` (`name` field) and each README's title, so `new-project.sh` can substitute it. Two exceptions: Go boilerplates use a fixed `module app` in `go.mod` with no cross-package imports, and `new-project.sh` rewrites the module name via `go mod edit -module` instead of text substitution; PHP boilerplates' `composer.json` `name` field is left as a fixed, non-substituted value (`"placeholder/app"`) because Composer package names must be lowercase and `__PROJECT_NAME__` is not — the field is cosmetic metadata only and isn't read by anything in these boilerplates, so it's exempt from the placeholder convention entirely.
-- Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `frontend/`.
+- Project-name placeholder: `__PROJECT_NAME__` is used verbatim in `package.json` (`name` field) and each README's title, so `new-project.sh` can substitute it. Exceptions, all for the same underlying reason — a project-identity field exists but nothing in the boilerplate actually depends on its value — so each is left as a fixed, non-substituted value instead: Go boilerplates use a fixed `module app` in `go.mod` with no cross-package imports (`new-project.sh` rewrites it via `go mod edit -module` instead of text substitution); PHP boilerplates' `composer.json` `name` field stays `"placeholder/app"` (Composer requires lowercase names, so `__PROJECT_NAME__` can't be used there anyway); .NET boilerplate's project/assembly filenames stay `App.csproj` / `App.Tests.csproj` (renaming them adds no functional value and would require rewriting the `ProjectReference` path).
+- Laravel is generated with no version pin — always pull current stable rather than fixing a major version, to avoid ever shipping a release whose security-support window has closed (discovered during implementation: the originally-planned `^11.0` already had 5 unpatched advisories).
+- Laravel's installer scaffolds `AGENTS.md`/`CLAUDE.md` files aimed at AI agents (curl-piped installers, auto-installing `laravel/boost`) — these are removed from the boilerplate so they don't propagate into every scaffolded project.
+- Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `dotnet/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
-- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
 
 ---
 
@@ -323,6 +325,18 @@ composer create-project laravel/laravel boilerplate/php/laravel
 No version constraint — always pull Laravel's current stable release rather than pinning to a specific major, so the boilerplate never silently ships a version that's fallen out of its security-support window (Laravel 11.x already has; this was discovered and corrected during implementation — see commit history).
 
 Expected: Laravel's default file tree is created, `vendor/` is installed (it will be excluded by Laravel's own `.gitignore`, which already covers `vendor/`, `.env`, `node_modules/`). If dependency resolution on the host (which may run a newer PHP than the Docker target) pulls in packages requiring a newer PHP than the `php:8.3-cli` base image provides, add a `config.platform.php` pin to `composer.json` matching the Docker image's PHP version and regenerate `composer.lock` — this is the standard Composer mechanism for a dev host newer than the deploy target.
+
+- [ ] **Step 1b: Remove Laravel's stock agent-instruction files**
+
+Laravel's installer (as of Laravel 13) scaffolds `AGENTS.md` and `CLAUDE.md` files
+containing instructions aimed at AI coding agents (curl-piped install scripts, auto-
+installing the `laravel/boost` package). Since this boilerplate is copied into every
+future client project, leaving these in would mean every scaffolded project greets any
+agent session with those instructions before the agent sees the actual task. Remove them:
+
+```bash
+rm boilerplate/php/laravel/AGENTS.md boilerplate/php/laravel/CLAUDE.md
+```
 
 - [ ] **Step 2: Add the health route**
 
@@ -2729,7 +2743,7 @@ git commit -m "Add new-project.sh scaffolding script"
 - Create: `boilerplate/README.md`
 
 **Interfaces:**
-- Consumes: the final state of all 11 boilerplates (Tasks 1–11) and `new-project.sh` (Task 12), to document accurate ports and usage
+- Consumes: the final state of all 12 boilerplates (Tasks 1–11 and Task 14) and `new-project.sh` (Task 12), to document accurate ports and usage
 - Produces: the top-level entry point a human reads first
 
 - [ ] **Step 1: Write the index README**
@@ -2754,6 +2768,7 @@ scaffold new client projects via `new-project.sh`.
 | Python | FastAPI | `python/fastapi` | 5002 |
 | Go | Gin | `go/gin` | 8081 |
 | Go | Fiber | `go/fiber` | 8082 |
+| .NET | ASP.NET Core | `dotnet/aspnetcore` | 5050 |
 | Frontend | React (Vite) | `frontend/react` | 5173 |
 | Frontend | Next.js | `frontend/nextjs` | 3000 |
 
@@ -2784,4 +2799,274 @@ Read `boilerplate/README.md` and confirm the table and code fences are well-form
 ```bash
 git add boilerplate/README.md
 git commit -m "Add root README index for the boilerplate library"
+```
+
+---
+
+### Task 14: dotnet/aspnetcore
+
+Added after initial planning at the user's request. Execute this task before Task 12
+and Task 13 (both must account for all 12 boilerplates, including this one).
+
+The .NET SDK is not installed on the host, so this entire task — generation, building,
+testing, linting — runs inside Docker containers using the official `mcr.microsoft.com/dotnet/sdk:8.0`
+image, rather than installing the SDK on the host.
+
+**Files:**
+- Create: `boilerplate/dotnet/aspnetcore/App.csproj`
+- Create: `boilerplate/dotnet/aspnetcore/Program.cs`
+- Create: `boilerplate/dotnet/aspnetcore/appsettings.json`
+- Create: `boilerplate/dotnet/aspnetcore/tests/App.Tests/App.Tests.csproj`
+- Create: `boilerplate/dotnet/aspnetcore/tests/App.Tests/HealthEndpointTests.cs`
+- Create: `boilerplate/dotnet/aspnetcore/.env.example`
+- Create: `boilerplate/dotnet/aspnetcore/.gitignore`
+- Create: `boilerplate/dotnet/aspnetcore/.editorconfig`
+- Create: `boilerplate/dotnet/aspnetcore/Dockerfile`
+- Create: `boilerplate/dotnet/aspnetcore/docker-compose.yml`
+- Create: `boilerplate/dotnet/aspnetcore/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/dotnet/aspnetcore/`, key `dotnet/aspnetcore`. Project/assembly filenames (`App.csproj`, `App.Tests.csproj`) are fixed, not substituted by `new-project.sh` — see Global Constraints.
+
+- [ ] **Step 1: Write the main project**
+
+```bash
+mkdir -p boilerplate/dotnet/aspnetcore/tests/App.Tests
+```
+
+`boilerplate/dotnet/aspnetcore/App.csproj`:
+```xml
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>App</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="App.Tests" />
+  </ItemGroup>
+
+</Project>
+```
+
+`boilerplate/dotnet/aspnetcore/Program.cs`:
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+var app = builder.Build();
+
+var port = Environment.GetEnvironmentVariable("PORT") ?? "5050";
+app.Urls.Add($"http://0.0.0.0:{port}");
+
+app.MapGet("/", () => Results.Json(new { message = "OK" }));
+app.MapGet("/health", () => Results.Json(new { status = "healthy" }));
+
+app.Run();
+
+public partial class Program { }
+```
+(The explicit `public partial class Program { }` at the bottom makes the top-level-statement-generated `Program` class usable as a type argument from the test project, which `InternalsVisibleTo` alone does not do for `WebApplicationFactory<Program>` across projects without it being at least internal — making it public here keeps the test project simple.)
+
+`boilerplate/dotnet/aspnetcore/appsettings.json`:
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+```
+
+- [ ] **Step 2: Write the failing test**
+
+`boilerplate/dotnet/aspnetcore/tests/App.Tests/App.Tests.csproj`:
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../App.csproj" />
+  </ItemGroup>
+
+</Project>
+```
+
+`boilerplate/dotnet/aspnetcore/tests/App.Tests/HealthEndpointTests.cs`:
+```csharp
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Xunit;
+
+namespace App.Tests;
+
+public class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly HttpClient _client;
+
+    public HealthEndpointTests(WebApplicationFactory<Program> factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Root_ReturnsOkMessage()
+    {
+        var response = await _client.GetAsync("/");
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+        Assert.Equal("OK", body!["message"]);
+    }
+
+    [Fact]
+    public async Task Health_ReturnsHealthyStatus()
+    {
+        var response = await _client.GetAsync("/health");
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+        Assert.Equal("healthy", body!["status"]);
+    }
+}
+```
+
+- [ ] **Step 3: Run the test inside the SDK container**
+
+Run:
+```bash
+cd boilerplate/dotnet/aspnetcore
+docker run --rm -v "$(pwd):/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  dotnet test tests/App.Tests/App.Tests.csproj
+```
+Expected: both tests PASS (`Passed! - Failed: 0, Passed: 2`).
+
+- [ ] **Step 4: Add lint config, env, gitignore**
+
+`boilerplate/dotnet/aspnetcore/.editorconfig`:
+```
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+```
+
+`boilerplate/dotnet/aspnetcore/.env.example`:
+```
+PORT=5050
+```
+
+`boilerplate/dotnet/aspnetcore/.gitignore`:
+```
+bin/
+obj/
+.vs/
+*.user
+.env
+```
+
+- [ ] **Step 5: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/dotnet/aspnetcore/Dockerfile`:
+```dockerfile
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish App.csproj -c Release -o /out
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+COPY --from=build /out .
+EXPOSE 5050
+ENV PORT=5050
+ENTRYPOINT ["dotnet", "App.dll"]
+```
+
+`boilerplate/dotnet/aspnetcore/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "5050:5050"
+    env_file:
+      - .env
+```
+
+`boilerplate/dotnet/aspnetcore/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+ASP.NET Core boilerplate — minimal API style, xUnit tests via `WebApplicationFactory`.
+Project/assembly filenames (`App.csproj`, `App.Tests.csproj`) stay fixed when scaffolded
+via `new-project.sh` — only this README's title and the `.env`/port are project-specific.
+
+## Prerequisites
+- .NET 8 SDK, OR just Docker (see below — no local SDK install needed)
+
+## Install & run (via Docker, no local SDK needed)
+\`\`\`bash
+cp .env.example .env
+docker compose up --build
+\`\`\`
+Visit http://localhost:5050 and http://localhost:5050/health
+
+## Install & run (with a local .NET 8 SDK)
+\`\`\`bash
+cp .env.example .env
+dotnet run --project App.csproj
+\`\`\`
+
+## Test
+\`\`\`bash
+dotnet test tests/App.Tests/App.Tests.csproj
+# or, without a local SDK:
+docker run --rm -v "$(pwd):/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 dotnet test tests/App.Tests/App.Tests.csproj
+\`\`\`
+
+## Lint
+\`\`\`bash
+dotnet format App.csproj --verify-no-changes
+\`\`\`
+```
+
+- [ ] **Step 6: Verify end to end, entirely via Docker**
+
+Run:
+```bash
+cd boilerplate/dotnet/aspnetcore
+docker run --rm -v "$(pwd):/src" -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  dotnet format App.csproj --verify-no-changes
+docker build -t boilerplate-dotnet-aspnetcore .
+docker run -d --name aspnetcore-verify -p 5050:5050 -e PORT=5050 boilerplate-dotnet-aspnetcore
+sleep 2
+curl -s http://localhost:5050/ ; echo
+curl -s http://localhost:5050/health ; echo
+docker stop aspnetcore-verify && docker rm aspnetcore-verify
+```
+Expected: `dotnet format` reports no changes needed; `docker build` succeeds; curl `/` returns `{"message":"OK"}`; curl `/health` returns `{"status":"healthy"}`.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add boilerplate/dotnet/aspnetcore
+git commit -m "Add ASP.NET Core boilerplate"
 ```
