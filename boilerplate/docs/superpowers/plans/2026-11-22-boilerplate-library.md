@@ -484,6 +484,7 @@ git commit -m "Add Laravel boilerplate"
 - Create: `boilerplate/node/express/tests/app.test.js`
 - Create: `boilerplate/node/express/.env.example`
 - Create: `boilerplate/node/express/.gitignore`
+- Create: `boilerplate/node/express/.dockerignore`
 - Create: `boilerplate/node/express/.eslintrc.json`
 - Create: `boilerplate/node/express/.prettierrc`
 - Create: `boilerplate/node/express/Dockerfile`
@@ -637,6 +638,16 @@ coverage/
 
 - [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
 
+`boilerplate/node/express/.dockerignore` (without this, `COPY . .` below would overwrite the
+clean `--omit=dev` install with the host's local `node_modules/` if one exists in the build
+context, silently reintroducing devDependencies into the production image):
+```
+node_modules
+.env
+coverage
+.git
+```
+
 `boilerplate/node/express/Dockerfile`:
 ```dockerfile
 FROM node:20-alpine
@@ -732,6 +743,7 @@ git commit -m "Add Express boilerplate"
 - Create: `boilerplate/node/fastify/tests/app.test.js`
 - Create: `boilerplate/node/fastify/.env.example`
 - Create: `boilerplate/node/fastify/.gitignore`
+- Create: `boilerplate/node/fastify/.dockerignore`
 - Create: `boilerplate/node/fastify/.eslintrc.json`
 - Create: `boilerplate/node/fastify/.prettierrc`
 - Create: `boilerplate/node/fastify/Dockerfile`
@@ -886,6 +898,15 @@ coverage/
 
 - [ ] **Step 6: Add Dockerfile, docker-compose.yml, README**
 
+`boilerplate/node/fastify/.dockerignore` (same rationale as node/express — prevents a host
+`node_modules/` from overwriting the clean `--omit=dev` install):
+```
+node_modules
+.env
+coverage
+.git
+```
+
 `boilerplate/node/fastify/Dockerfile`:
 ```dockerfile
 FROM node:20-alpine
@@ -980,6 +1001,7 @@ git commit -m "Add Fastify boilerplate"
 - Modify: `boilerplate/node/nestjs/src/main.ts`
 - Modify: `boilerplate/node/nestjs/package.json`
 - Create: `boilerplate/node/nestjs/.env.example`
+- Create: `boilerplate/node/nestjs/.dockerignore`
 - Create: `boilerplate/node/nestjs/Dockerfile`
 - Create: `boilerplate/node/nestjs/docker-compose.yml`
 - Replace: `boilerplate/node/nestjs/README.md`
@@ -1102,9 +1124,21 @@ npm run lint
 ```
 Expected: no errors (Nest's generated ESLint config covers this by default).
 
-- [ ] **Step 8: Add Dockerfile, docker-compose.yml, README**
+- [ ] **Step 8: Add .dockerignore, Dockerfile, docker-compose.yml, README**
 
-`boilerplate/node/nestjs/Dockerfile`:
+`boilerplate/node/nestjs/.dockerignore` (prevents a host `node_modules/` from polluting the
+build-stage context; same rationale as node/express and node/fastify):
+```
+node_modules
+.env
+coverage
+dist
+.git
+```
+
+`boilerplate/node/nestjs/Dockerfile` (the build stage prunes devDependencies with
+`npm prune --production` before the final stage copies `node_modules`, so devDependencies
+like `jest`/`eslint` don't end up shipped in the runtime image):
 ```dockerfile
 FROM node:20-alpine AS build
 WORKDIR /app
@@ -1112,6 +1146,7 @@ COPY package*.json ./
 RUN npm install
 COPY . .
 RUN npm run build
+RUN npm prune --production
 
 FROM node:20-alpine
 WORKDIR /app
