@@ -4027,11 +4027,12 @@ any `AGENTS.md`/`CLAUDE.md`/`.claude/`/`.agents/` the installer scaffolds.
 ```bash
 cd boilerplate/php/livewire
 composer require livewire/livewire
-php artisan make:livewire Counter
+php artisan make:livewire Counter --class
 cd ../../..
 ```
-Expected: `app/Livewire/Counter.php` and `resources/views/livewire/counter.blade.php` are
-created.
+The `--class` flag is required: Livewire v4's `make:livewire` defaults to generating a
+single-file component, not the classic class+view pair this boilerplate uses. Expected:
+`app/Livewire/Counter.php` and `resources/views/livewire/counter.blade.php` are created.
 
 - [ ] **Step 3: Write the Counter component**
 
