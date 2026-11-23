@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build 15 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+**Goal:** Build 16 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
 
 **Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, Blazor); unopinionated frameworks, or ones with no single canonical scaffold, are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP, ASP.NET Core minimal API). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
 
@@ -18,7 +18,7 @@
 - Laravel's installer scaffolds `AGENTS.md`/`CLAUDE.md` files aimed at AI agents (curl-piped installers, auto-installing `laravel/boost`) — these are removed from the boilerplate so they don't propagate into every scaffolded project.
 - Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `dotnet/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
-- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/vue` 5174 (explicit override — Vite's default 5173 is already taken by `frontend/react`), `frontend/nextjs` 3000 (Next default).
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `php/livewire` 8020, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/vue` 5174 (explicit override — Vite's default 5173 is already taken by `frontend/react`), `frontend/nextjs` 3000 (Next default).
 - Like `dotnet/aspnetcore`, `dotnet/blazor` is generated and verified entirely via Docker (`mcr.microsoft.com/dotnet/sdk:8.0`), never installing the .NET SDK on the host.
 
 ---
@@ -3979,4 +3979,295 @@ git commit -m "Add Vue boilerplate"
 - [ ] **Step 10: Update the root README**
 
 Add a row to `boilerplate/README.md`'s table: `| Frontend | Vue (Vite) | \`frontend/vue\` | 5174 |`.
+Commit this as a small follow-up.
+
+---
+
+### Task 18: php/livewire
+
+Added at the user's request, alongside the `frontend/vue` addition. Independent of all
+other tasks.
+
+Livewire, like Filament (`php/filament`), is a Laravel package, not a separate framework
+— this boilerplate is a Laravel app (same base as `php/laravel`, no version pin, current
+stable, same AI-agent-file-stripping policy, same Dockerfile `unzip`+composer-binary
+pattern) with Livewire installed and one example reactive component (a counter) proving
+the reactivity loop actually works end to end — the same role a Vite template's demo
+counter plays for a JS frontend.
+
+**Files:**
+- Generate via Composer + Livewire's installer into: `boilerplate/php/livewire/`
+- Create via `php artisan make:livewire Counter`: `app/Livewire/Counter.php`, `resources/views/livewire/counter.blade.php`
+- Create: `boilerplate/php/livewire/resources/views/counter.blade.php` (page wrapper)
+- Modify: `boilerplate/php/livewire/routes/web.php` (add `/counter` and `/health`)
+- Modify: `boilerplate/php/livewire/.env.example`
+- Modify: `boilerplate/php/livewire/composer.json`
+- Create: `boilerplate/php/livewire/Dockerfile`
+- Create: `boilerplate/php/livewire/docker-compose.yml`
+- Create: `boilerplate/php/livewire/tests/Feature/CounterTest.php`
+- Replace: `boilerplate/php/livewire/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/php/livewire/`, key `php/livewire`
+
+- [ ] **Step 1: Generate the Laravel project and strip agent-instruction files**
+
+```bash
+mkdir -p boilerplate/php/livewire
+composer create-project laravel/laravel boilerplate/php/livewire
+rm -f boilerplate/php/livewire/AGENTS.md boilerplate/php/livewire/CLAUDE.md
+rm -rf boilerplate/php/livewire/.claude boilerplate/php/livewire/.agents
+```
+No version constraint, same rationale as `php/laravel`/`php/filament`. Check for and strip
+any `AGENTS.md`/`CLAUDE.md`/`.claude/`/`.agents/` the installer scaffolds.
+
+- [ ] **Step 2: Install Livewire and generate the Counter component**
+
+```bash
+cd boilerplate/php/livewire
+composer require livewire/livewire
+php artisan make:livewire Counter
+cd ../../..
+```
+Expected: `app/Livewire/Counter.php` and `resources/views/livewire/counter.blade.php` are
+created.
+
+- [ ] **Step 3: Write the Counter component**
+
+`boilerplate/php/livewire/app/Livewire/Counter.php`:
+```php
+<?php
+
+namespace App\Livewire;
+
+use Livewire\Component;
+
+class Counter extends Component
+{
+    public int $count = 0;
+
+    public function increment(): void
+    {
+        $this->count++;
+    }
+
+    public function decrement(): void
+    {
+        $this->count--;
+    }
+
+    public function render()
+    {
+        return view('livewire.counter');
+    }
+}
+```
+
+`boilerplate/php/livewire/resources/views/livewire/counter.blade.php`:
+```blade
+<div>
+    <h1>__PROJECT_NAME__</h1>
+    <p>count: {{ $count }}</p>
+    <button wire:click="increment">+</button>
+    <button wire:click="decrement">-</button>
+</div>
+```
+
+`boilerplate/php/livewire/resources/views/counter.blade.php`:
+```blade
+<!DOCTYPE html>
+<html>
+<head>
+    <title>__PROJECT_NAME__</title>
+    @livewireStyles
+</head>
+<body>
+    <livewire:counter />
+    @livewireScripts
+</body>
+</html>
+```
+
+- [ ] **Step 4: Add routes**
+
+Append to `boilerplate/php/livewire/routes/web.php`:
+```php
+Route::get('/counter', function () {
+    return view('counter');
+});
+
+Route::get('/health', function () {
+    return response()->json(['status' => 'healthy']);
+});
+```
+
+- [ ] **Step 5: Write the failing test**
+
+`boilerplate/php/livewire/tests/Feature/CounterTest.php`:
+```php
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\Counter;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class CounterTest extends TestCase
+{
+    public function test_counter_starts_at_zero(): void
+    {
+        Livewire::test(Counter::class)
+            ->assertSet('count', 0);
+    }
+
+    public function test_increment_increases_the_count(): void
+    {
+        Livewire::test(Counter::class)
+            ->call('increment')
+            ->assertSet('count', 1);
+    }
+
+    public function test_decrement_decreases_the_count(): void
+    {
+        Livewire::test(Counter::class)
+            ->call('decrement')
+            ->assertSet('count', -1);
+    }
+
+    public function test_health_route_returns_healthy_status(): void
+    {
+        $response = $this->get('/health');
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'healthy']);
+    }
+}
+```
+This uses Livewire's own official testing helper (`Livewire::test(...)`), exercising the
+component's real reactive behavior — not a mock.
+
+- [ ] **Step 6: Apply the project-name placeholder**
+
+In `boilerplate/php/livewire/.env.example`, change `APP_NAME=Laravel` to
+`APP_NAME=__PROJECT_NAME__`.
+
+In `boilerplate/php/livewire/composer.json`, change `"name": "laravel/laravel"` to
+`"name": "placeholder/app"` (same fixed-value exception as `php/laravel`/`php/filament`).
+
+- [ ] **Step 7: Run the test suite and lint**
+
+```bash
+cd boilerplate/php/livewire
+php artisan test
+./vendor/bin/pint --test
+cd ../../..
+```
+Expected: all tests pass (the 4 new `CounterTest` tests plus Laravel's 2 stock tests);
+Pint clean. If the host/Docker PHP-version mismatch from the `php/laravel`/`php/filament`
+tasks recurs, add the same `config.platform.php` pin and regenerate `composer.lock`.
+
+- [ ] **Step 8: Add Dockerfile, docker-compose.yml, README**
+
+`boilerplate/php/livewire/Dockerfile` (same base pattern as `php/laravel` — Livewire has
+no extra PHP extension requirements beyond Laravel's own):
+```dockerfile
+FROM php:8.3-cli
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y unzip && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer \
+    && composer install --no-interaction --no-progress
+
+EXPOSE 8020
+
+CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8020"]
+```
+
+`boilerplate/php/livewire/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8020:8020"
+    env_file:
+      - .env
+```
+
+`boilerplate/php/livewire/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Laravel + Livewire boilerplate — a reactive counter component at `/counter`, proving the
+Livewire request/render loop works end to end, generated via `composer create-project
+laravel/laravel` + `composer require livewire/livewire`.
+
+## Prerequisites
+- PHP >= 8.3
+- Composer
+
+## Install
+\`\`\`bash
+composer install
+cp .env.example .env
+php artisan key:generate
+\`\`\`
+
+## Run
+\`\`\`bash
+php artisan serve --port=8020
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8020/counter and http://localhost:8020/health
+
+## Test
+\`\`\`bash
+php artisan test
+\`\`\`
+
+## Lint
+\`\`\`bash
+./vendor/bin/pint --test
+\`\`\`
+
+See the [Livewire documentation](https://livewire.laravel.com/docs) for adding more
+components.
+```
+
+- [ ] **Step 9: Verify end to end**
+
+```bash
+cd boilerplate/php/livewire
+cp .env.example .env
+php artisan key:generate
+php artisan serve --port=8020 &
+sleep 2
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8020/counter
+curl -s http://localhost:8020/health ; echo
+kill %1
+docker build -t boilerplate-php-livewire .
+```
+Expected: `/counter` returns 200 and the raw HTML contains `count: 0` (Livewire renders
+server-side on first load, like Blade normally does — the actual `wire:click` reactivity
+loop itself is verified by the PHPUnit tests, not by curl, since that part requires a
+live Livewire JS connection); `/health` returns `{"status":"healthy"}`; Docker image
+builds.
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add boilerplate/php/livewire
+git commit -m "Add Laravel Livewire boilerplate"
+```
+
+- [ ] **Step 11: Update the root README**
+
+Add a row to `boilerplate/README.md`'s table: `| PHP | Laravel + Livewire | \`php/livewire\` | 8020 |`.
 Commit this as a small follow-up.
