@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["vue", "oxc"],
+  "rules": {
+    "vue/no-dupe-keys": "error",
+    "vue/require-default-prop": "warn"
+  }
+}
