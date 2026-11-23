@@ -9,6 +9,7 @@ scaffold new client projects via `new-project.sh`.
 |---|---|---|---|
 | PHP | Laravel | `php/laravel` | 8000 |
 | PHP | Laravel + Filament | `php/filament` | 8010 |
+| PHP | Laravel + Livewire | `php/livewire` | 8020 |
 | PHP | Vanilla | `php/vanilla` | 8002 |
 | Node.js | Express | `node/express` | 3001 |
 | Node.js | NestJS | `node/nestjs` | 3002 |
