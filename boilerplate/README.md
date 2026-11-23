@@ -20,6 +20,7 @@ scaffold new client projects via `new-project.sh`.
 | .NET | ASP.NET Core | `dotnet/aspnetcore` | 5050 |
 | .NET | Blazor | `dotnet/blazor` | 5060 |
 | Frontend | React (Vite) | `frontend/react` | 5173 |
+| Frontend | Vue (Vite) | `frontend/vue` | 5174 |
 | Frontend | Next.js | `frontend/nextjs` | 3000 |
 
 Each boilerplate includes: a minimal runnable app, `.env.example`, `.gitignore`,
