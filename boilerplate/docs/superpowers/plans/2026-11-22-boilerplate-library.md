@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build 14 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+**Goal:** Build 15 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
 
 **Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, Blazor); unopinionated frameworks, or ones with no single canonical scaffold, are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP, ASP.NET Core minimal API). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
 
@@ -18,7 +18,7 @@
 - Laravel's installer scaffolds `AGENTS.md`/`CLAUDE.md` files aimed at AI agents (curl-piped installers, auto-installing `laravel/boost`) — these are removed from the boilerplate so they don't propagate into every scaffolded project.
 - Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `dotnet/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
-- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/nextjs` 3000 (Next default).
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/vue` 5174 (explicit override — Vite's default 5173 is already taken by `frontend/react`), `frontend/nextjs` 3000 (Next default).
 - Like `dotnet/aspnetcore`, `dotnet/blazor` is generated and verified entirely via Docker (`mcr.microsoft.com/dotnet/sdk:8.0`), never installing the .NET SDK on the host.
 
 ---
@@ -3735,3 +3735,248 @@ git commit -m "Add Laravel Filament boilerplate"
 
 Add a row to `boilerplate/README.md`'s table: `| PHP | Laravel + Filament | \`php/filament\` | 8010 |`.
 Commit this as a small follow-up to Task 13.
+
+---
+
+### Task 17: frontend/vue
+
+Added at the user's request, after the full library (including the 14th boilerplate,
+`php/filament`) was already pushed out to individual per-boilerplate remotes. Independent
+of all other tasks. Follow the same generator-based approach as the `frontend/react`
+sibling (official Vite scaffolder, plain JavaScript, trimmed demo content, Vitest tests,
+Docker), since Vue's official Vite template plays the same role here that React's does
+there.
+
+**Files:**
+- Generate via Vite into: `boilerplate/frontend/vue/`
+- Replace: `boilerplate/frontend/vue/src/App.vue`
+- Modify: `boilerplate/frontend/vue/vite.config.js` (test config + explicit port 5174)
+- Create: `boilerplate/frontend/vue/src/App.test.js`
+- Modify: `boilerplate/frontend/vue/package.json`
+- Modify: `boilerplate/frontend/vue/index.html`
+- Create: `boilerplate/frontend/vue/.env.example`
+- Create: `boilerplate/frontend/vue/.dockerignore`
+- Create: `boilerplate/frontend/vue/Dockerfile`
+- Create: `boilerplate/frontend/vue/docker-compose.yml`
+- Replace: `boilerplate/frontend/vue/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/frontend/vue/`, key `frontend/vue`
+
+- [ ] **Step 1: Generate the Vite project**
+
+```bash
+mkdir -p boilerplate/frontend/vue
+cd boilerplate/frontend/vue
+npm create vite@latest . -- --template vue
+cd ../../..
+```
+If prompted about anything, accept the default/yes. Expected: Vite's default Vue 3
+template is scaffolded (`package.json`, `vite.config.js`, `index.html`, `src/App.vue`,
+`src/main.js`, `src/components/HelloWorld.vue`, a lint config of whatever Vite currently
+defaults to — this has drifted before, e.g. the `frontend/react` task found oxlint instead
+of ESLint; adapt to whatever this scaffold actually ships rather than forcing an assumption).
+
+Check for and strip any AI-agent-directed files (`AGENTS.md`, `CLAUDE.md`, `.claude/`,
+`.agents/`) the same way every generator-based task earlier in this plan did, if the
+generator scaffolded any.
+
+- [ ] **Step 2: Replace the demo app with a minimal one**
+
+`boilerplate/frontend/vue/src/App.vue`:
+```vue
+<script setup>
+</script>
+
+<template>
+  <div>
+    <h1>__PROJECT_NAME__</h1>
+    <p>status: healthy</p>
+  </div>
+</template>
+```
+
+Remove the now-unused default demo files:
+```bash
+rm -f boilerplate/frontend/vue/src/components/HelloWorld.vue
+rm -rf boilerplate/frontend/vue/src/assets
+```
+If `src/main.js` imports anything from the removed `assets/` (e.g. a base CSS file with
+logo-related styles) or still imports `HelloWorld.vue`, clean those references up.
+
+- [ ] **Step 3: Write the failing test**
+
+```bash
+cd boilerplate/frontend/vue
+npm install -D vitest @vue/test-utils jsdom
+cd ../../..
+```
+
+`boilerplate/frontend/vue/src/App.test.js`:
+```js
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import App from './App.vue'
+
+describe('App', () => {
+  it('renders the status message', () => {
+    const wrapper = mount(App)
+    expect(wrapper.text()).toContain('status: healthy')
+  })
+})
+```
+
+Modify `boilerplate/frontend/vue/vite.config.js` to add the test config block and the
+explicit dev port (5174 — Vite's actual default, 5173, is already taken by the
+`frontend/react` sibling):
+```js
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+
+export default defineConfig({
+  plugins: [vue()],
+  server: {
+    port: 5174,
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+  },
+})
+```
+
+Add to `boilerplate/frontend/vue/package.json` scripts: `"test": "vitest run"`.
+
+- [ ] **Step 4: Run the test**
+
+Run:
+```bash
+cd boilerplate/frontend/vue
+npm test
+```
+Expected: PASS.
+
+- [ ] **Step 5: Apply the project-name placeholder**
+
+In `boilerplate/frontend/vue/package.json`, change `"name"` to `"__PROJECT_NAME__"`.
+In `boilerplate/frontend/vue/index.html`, change `<title>Vite App</title>` (or whatever
+the scaffold set) to `<title>__PROJECT_NAME__</title>`.
+
+- [ ] **Step 6: Run lint**
+
+Run:
+```bash
+cd boilerplate/frontend/vue
+npm run lint
+```
+Expected: no errors (fix anything the `App.vue` rewrite triggers).
+
+- [ ] **Step 7: Add .env.example, .dockerignore, Dockerfile, docker-compose.yml, README**
+
+`boilerplate/frontend/vue/.env.example`:
+```
+VITE_API_URL=http://localhost:3001
+```
+
+`boilerplate/frontend/vue/.dockerignore`:
+```
+node_modules
+dist
+.env
+coverage
+.git
+```
+
+`boilerplate/frontend/vue/Dockerfile`:
+```dockerfile
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+```
+
+`boilerplate/frontend/vue/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "5174:80"
+```
+
+`boilerplate/frontend/vue/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Vue boilerplate, generated via `npm create vite@latest`, trimmed to a minimal starter.
+
+## Prerequisites
+- Node.js >= 20 (check `npm test`'s actual devDependency requirements — the `frontend/react`
+  sibling needed >= 22 for vitest/jsdom; verify and correct this line if the same applies here)
+
+## Install
+\`\`\`bash
+npm install
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+npm run dev
+\`\`\`
+Visit http://localhost:5174
+
+## Build + serve via Docker
+\`\`\`bash
+docker compose up --build
+\`\`\`
+Visit http://localhost:5174
+
+## Test
+\`\`\`bash
+npm test
+\`\`\`
+
+## Lint
+\`\`\`bash
+npm run lint
+\`\`\`
+```
+
+- [ ] **Step 8: Verify end to end**
+
+Run:
+```bash
+cd boilerplate/frontend/vue
+npm run build
+npm run dev &
+sleep 1
+curl -s http://localhost:5174/ | grep -q "status: healthy" && echo "dev server OK"
+# Note: Vue, like React, is client-side-rendered by default via Vite's dev server -
+# curl may not see "status: healthy" in the raw HTML (the frontend/react task hit this
+# exact issue). If so, verify via an actual browser render instead and document it the
+# same way, rather than treating it as a failure.
+kill %1
+docker build -t boilerplate-frontend-vue .
+```
+Expected: build succeeds; Docker image builds. Page verification may need the
+browser-based workaround noted above.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add boilerplate/frontend/vue
+git commit -m "Add Vue boilerplate"
+```
+
+- [ ] **Step 10: Update the root README**
+
+Add a row to `boilerplate/README.md`'s table: `| Frontend | Vue (Vite) | \`frontend/vue\` | 5174 |`.
+Commit this as a small follow-up.
