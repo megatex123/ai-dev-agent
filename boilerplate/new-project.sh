@@ -48,7 +48,11 @@ grep -rl '__PROJECT_NAME__' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file
 done || true
 
 if [[ "$SOURCE_KEY" == go/* ]]; then
+  OLD_MODULE="$(head -1 "$TARGET_PATH/go.mod" | awk '{print $2}')"
   (cd "$TARGET_PATH" && go mod edit -module "$PROJECT_NAME")
+  grep -rl "\"$OLD_MODULE/" --include='*.go' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
+    sed -i "s|\"$OLD_MODULE/|\"$PROJECT_NAME/|g" "$file"
+  done
 fi
 
 (cd "$TARGET_PATH" && git init -q)
