@@ -1,0 +1,52 @@
+# Boilerplate library pipeline for GitLab (pepijat.enigmacode.com.my).
+#
+# One job per boilerplate: lint + test + docker build, plus an image push to the registry
+# on the default branch. A job exits early when its boilerplate is unchanged (ci/changed.sh).
+# Built for a shell runner with Docker: every tool runs inside a container (ci/lib.sh).
+#
+# CI/CD variables to set in GitLab (masked + protected):
+#   REGISTRY_USER, REGISTRY_PASSWORD  credentials for telur.enigmacode.com.my
+
+variables:
+  RUNNER_TAG: deploy-server # rename to the tag your shell runner was registered with
+  GIT_DEPTH: "50"
+  REGISTRY_NAMESPACE: enigma/boilerplate
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+boilerplate:
+  tags:
+    - $RUNNER_TAG
+  parallel:
+    matrix:
+      - KEY:
+          - dotnet/aspnetcore
+          - dotnet/blazor
+          - frontend/nextjs
+          - frontend/react
+          - frontend/vue
+          - go/fiber
+          - go/gin
+          - go/goravel
+          - node/express
+          - node/fastify
+          - node/nestjs
+          - php/filament
+          - php/laravel
+          - php/livewire
+          - php/vanilla
+          - python/fastapi
+          - python/flask
+          - rust/loco
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        PUSH: "1"
+    - when: on_success
+  script:
+    - ./ci/run.sh "$KEY"

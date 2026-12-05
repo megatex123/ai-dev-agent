@@ -44,6 +44,13 @@ rsync -a \
   --exclude '.php-cs-fixer.cache' \
   "$SOURCE_PATH/" "$TARGET_PATH/"
 
+# CI: ci.sh comes with the boilerplate; the shared lib and the GitLab/GitHub configs are
+# the same for every boilerplate, so they live once under ci/ and are copied in here.
+mkdir -p "$TARGET_PATH/.ci" "$TARGET_PATH/.github/workflows"
+cp "$SCRIPT_DIR/ci/lib.sh" "$TARGET_PATH/.ci/lib.sh"
+cp "$SCRIPT_DIR/ci/templates/gitlab-ci.yml" "$TARGET_PATH/.gitlab-ci.yml"
+cp "$SCRIPT_DIR/ci/templates/github-ci.yml" "$TARGET_PATH/.github/workflows/ci.yml"
+
 grep -rl '__PROJECT_NAME__' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
   sed -i "s|__PROJECT_NAME__|$PROJECT_NAME|g" "$file"
 done || true

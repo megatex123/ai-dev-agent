@@ -1,0 +1,60 @@
+# Boilerplate library pipeline for GitHub Actions.
+#
+# Finds which boilerplates under boilerplate/ changed (boilerplate/ci/changed.sh), then runs
+# lint + test + docker build for each one in parallel, plus an image push to the registry on
+# pushes to main/master. The steps themselves live in each boilerplate's ci.sh.
+#
+# Repository secrets (optional; push is skipped without them):
+#   REGISTRY_USER, REGISTRY_PASSWORD  credentials for telur.enigmacode.com.my
+name: Boilerplates
+
+on:
+  push:
+    branches: [main, master]
+    paths: ["boilerplate/**", ".github/workflows/boilerplate.yml"]
+  pull_request:
+    paths: ["boilerplate/**", ".github/workflows/boilerplate.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: boilerplate
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      keys: ${{ steps.detect.outputs.keys }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: echo "keys=$(ci/changed.sh "$BASE_SHA" | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+
+  boilerplate:
+    needs: changes
+    if: needs.changes.outputs.keys != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        key: ${{ fromJSON(needs.changes.outputs.keys) }}
+    name: ${{ matrix.key }}
+    env:
+      REGISTRY_NAMESPACE: enigma/boilerplate
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint, test, build
+        if: github.event_name == 'pull_request'
+        run: ./${{ matrix.key }}/ci.sh check build
+      - name: Lint, test, build, push
+        if: github.event_name == 'push'
+        run: ./${{ matrix.key }}/ci.sh check build push
+        env:
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

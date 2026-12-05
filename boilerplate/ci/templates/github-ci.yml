@@ -1,0 +1,29 @@
+# GitHub Actions: lint + test + docker build on every PR and push to main/master, image
+# push to the registry on main/master. The steps themselves live in ci.sh.
+#
+# Repository secrets (optional; push is skipped without them):
+#   REGISTRY_USER, REGISTRY_PASSWORD  credentials for telur.enigmacode.com.my
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint, test, build
+        if: github.event_name == 'pull_request'
+        run: ./ci.sh check build
+      - name: Lint, test, build, push
+        if: github.event_name == 'push'
+        run: ./ci.sh check build push
+        env:
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}

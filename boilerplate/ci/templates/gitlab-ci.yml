@@ -1,0 +1,27 @@
+# GitLab pipeline: lint + test + docker build on every push and MR, image push to the
+# registry on the default branch. The steps themselves live in ci.sh.
+#
+# Built for a shell runner with Docker: every tool runs inside a container (.ci/lib.sh).
+# CI/CD variables to set in GitLab (masked + protected):
+#   REGISTRY_USER, REGISTRY_PASSWORD  credentials for telur.enigmacode.com.my
+
+variables:
+  RUNNER_TAG: deploy-server # rename to the tag your shell runner was registered with
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+ci:
+  tags:
+    - $RUNNER_TAG
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        PUSH: "1"
+    - when: on_success
+  script:
+    - ./ci.sh check build ${PUSH:+push}
