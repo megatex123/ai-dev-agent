@@ -19,6 +19,7 @@ scaffold new client projects via `new-project.sh`.
 | Go | Gin | `go/gin` | 8081 |
 | Go | Fiber | `go/fiber` | 8082 |
 | Go | Goravel | `go/goravel` | 8083 |
+| Rust | Loco | `rust/loco` | 8090 |
 | .NET | ASP.NET Core | `dotnet/aspnetcore` | 5050 |
 | .NET | Blazor | `dotnet/blazor` | 5060 |
 | Frontend | React (Vite) | `frontend/react` | 5173 |
