@@ -37,6 +37,7 @@ rsync -a \
   --exclude 'build' \
   --exclude 'bin' \
   --exclude 'obj' \
+  --exclude 'target' \
   --exclude 'coverage' \
   --exclude '.pytest_cache' \
   --exclude '.ruff_cache' \
