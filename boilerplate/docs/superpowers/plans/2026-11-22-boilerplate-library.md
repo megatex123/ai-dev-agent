@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build 16 minimal, runnable starter boilerplates (PHP, Node, Python, Go, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
+**Goal:** Build 18 minimal, runnable starter boilerplates (PHP, Node, Python, Go, Rust, .NET, frontend) plus a `new-project.sh` scaffolding script and an index README, so a new client project can be started from a matching framework boilerplate instead of from scratch.
 
 **Architecture:** Each boilerplate is a self-contained directory under `boilerplate/<language>/<framework>/`. Frameworks with an official generator use it (Laravel, NestJS, Vite/React, Next.js, Blazor); unopinionated frameworks, or ones with no single canonical scaffold, are hand-crafted (Express, Fastify, Flask, FastAPI, Gin, Fiber, vanilla PHP, ASP.NET Core minimal API). Every boilerplate gets the same standardized layer added on top: `.env.example`, `.gitignore`, `README.md`, `Dockerfile`, `docker-compose.yml`, lint config, and one passing example test.
 
@@ -16,9 +16,10 @@
 - Project-name placeholder: `__PROJECT_NAME__` is used verbatim in `package.json` (`name` field) and each README's title, so `new-project.sh` can substitute it. Exceptions, all for the same underlying reason — a project-identity field exists but nothing in the boilerplate actually depends on its value — so each is left as a fixed, non-substituted value instead: Go boilerplates use a fixed `module app` in `go.mod` with no cross-package imports (`new-project.sh` rewrites it via `go mod edit -module` instead of text substitution); PHP boilerplates' `composer.json` `name` field stays `"placeholder/app"` (Composer requires lowercase names, so `__PROJECT_NAME__` can't be used there anyway); .NET boilerplate's project/assembly filenames stay `App.csproj` / `App.Tests.csproj` (renaming them adds no functional value and would require rewriting the `ProjectReference` path).
 - Laravel is generated with no version pin — always pull current stable rather than fixing a major version, to avoid ever shipping a release whose security-support window has closed (discovered during implementation: the originally-planned `^11.0` already had 5 unpatched advisories).
 - Laravel's installer scaffolds `AGENTS.md`/`CLAUDE.md` files aimed at AI agents (curl-piped installers, auto-installing `laravel/boost`) — these are removed from the boilerplate so they don't propagate into every scaffolded project.
-- Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `dotnet/`, `frontend/`.
+- Folder layout: `boilerplate/<language>/<framework>/` — languages are `php/`, `node/`, `python/`, `go/`, `rust/`, `dotnet/`, `frontend/`.
 - A boilerplate is not done until it has actually been run: dependencies installed, dev server started, root route (and `/health` where applicable) curled successfully, test suite run and passing, lint run and clean, and (where Docker is part of the task) the image built successfully.
-- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `php/livewire` 8020, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/vue` 5174 (explicit override — Vite's default 5173 is already taken by `frontend/react`), `frontend/nextjs` 3000 (Next default).
+- Default dev ports (baked into each `.env.example` / Dockerfile `EXPOSE` / docker-compose mapping): `php/laravel` 8000, `php/vanilla` 8002, `php/filament` 8010, `php/livewire` 8020, `node/express` 3001, `node/nestjs` 3002, `node/fastify` 3003, `python/flask` 5001, `python/fastapi` 5002, `go/gin` 8081, `go/fiber` 8082, `go/goravel` 8083, `rust/loco` 8090, `dotnet/aspnetcore` 5050, `dotnet/blazor` 5060, `frontend/react` 5173 (Vite default), `frontend/vue` 5174 (explicit override — Vite's default 5173 is already taken by `frontend/react`), `frontend/nextjs` 3000 (Next default).
+- `go/goravel` is a real multi-file framework (unlike the minimal single-`package main` `go/gin`/`go/fiber` boilerplates) — its internal `.go` files import `"goravel/..."` paths throughout, so `new-project.sh`'s existing `go mod edit -module` alone would leave those internal imports stale (broken compile) after a rename. Task 19 must also generalize `new-project.sh`'s Go handling: capture the module's current name from `go.mod` before editing it, then recursively rewrite any `"<old-module>/` import-path strings across `*.go` files to the new name. This is a superset of the old behavior — a no-op for `go/gin`/`go/fiber` (they have no such strings to match) and a real fix for `go/goravel`.
 - Like `dotnet/aspnetcore`, `dotnet/blazor` is generated and verified entirely via Docker (`mcr.microsoft.com/dotnet/sdk:8.0`), never installing the .NET SDK on the host.
 
 ---
@@ -4272,3 +4273,491 @@ git commit -m "Add Laravel Livewire boilerplate"
 
 Add a row to `boilerplate/README.md`'s table: `| PHP | Laravel + Livewire | \`php/livewire\` | 8020 |`.
 Commit this as a small follow-up.
+
+---
+
+### Task 19: go/goravel
+
+Added at the user's request ("laravel go" — confirmed with the user to mean Goravel, a
+Go framework explicitly modeled on Laravel's architecture: facades, service container,
+Artisan-style CLI, MVC). Unlike `go/gin`/`go/fiber`, there is no package-manager
+"create-project" command for Goravel — the documented way to start a new app is cloning
+the `goravel/goravel` skeleton repository directly and stripping its `.git` history.
+
+Also unlike `go/gin`/`go/fiber` (deliberately kept as a single `package main` with zero
+internal imports, specifically to dodge Go's module-rename problem), Goravel's skeleton is
+a real multi-package framework: `routes/`, `app/`, `bootstrap/`, `config/`, `tests/`, all
+importing `goravel/...` paths. This task must therefore also fix `new-project.sh` itself
+(see the Global Constraints note above) — do that fix as part of this task, since this is
+the boilerplate that exposes the gap.
+
+**Files:**
+- Clone into: `boilerplate/go/goravel/` (strip `.git`)
+- Modify: `routes/web.go` (add `/health`)
+- Modify: whatever file controls the listen port (inspect `config/http.go` and
+  `.env.example` — don't assume the exact key without checking)
+- Create: `boilerplate/go/goravel/tests/feature/health_test.go`
+- Modify: `boilerplate/go/goravel/Dockerfile` / `docker-compose.yml` (already shipped by
+  the skeleton — adjust the port, don't recreate from scratch)
+- Modify: `boilerplate/new-project.sh` (generalize the Go module-rename handling)
+- Replace: `boilerplate/go/goravel/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/go/goravel/`, key `go/goravel`
+
+- [ ] **Step 1: Clone the skeleton and strip its git history**
+
+```bash
+git clone https://github.com/goravel/goravel.git boilerplate/go/goravel
+rm -rf boilerplate/go/goravel/.git
+```
+Check for and strip any AI-agent-directed files (`AGENTS.md`, `CLAUDE.md`, `.claude/`,
+`.agents/`) the same way every other generator-based task in this plan did, if present.
+
+- [ ] **Step 2: Install dependencies and confirm it boots**
+
+```bash
+cd boilerplate/go/goravel
+go mod tidy
+cp .env.example .env
+go run .
+```
+Fill in whatever `.env` keys the boot log complains about (e.g. `APP_KEY`) — check
+Goravel's own docs/`./artisan` commands for a key-generation helper (analogous to
+Laravel's `artisan key:generate`) before hand-rolling a value. Confirm the server starts
+and `curl http://127.0.0.1:3000/` (or whatever the default host:port is) returns the
+welcome page. Stop the server once confirmed.
+
+- [ ] **Step 3: Add the health route**
+
+In `routes/web.go`, inside the `Web()` function, add (confirmed exact syntax from
+Goravel's own documented health-check example):
+```go
+facades.Route().Get("/health", func(ctx http.Context) http.Response {
+	return ctx.Response().Success().Json(http.Json{"status": "healthy"})
+})
+```
+Leave the skeleton's existing `/` and `/users` routes in place — same precedent as every
+Laravel-based task in this plan keeping the framework's own stock routes/tests alongside
+the added ones.
+
+- [ ] **Step 4: Set the dev port to 8083**
+
+Inspect `config/http.go` and `.env.example` to find the actual env var controlling the
+listen address/port (do not assume a name — check). Set it to `8083` in `.env.example`.
+
+- [ ] **Step 5: Write the failing test**
+
+Goravel's own feature-test scaffold (`tests/feature/example_test.go`) uses a testify-suite
+pattern (`tests.TestCase` boots the app in `init()`) but its shipped example only asserts
+`s.True(true)` — it does not demonstrate an actual HTTP-request-against-your-own-routes
+helper. Research this before writing the test (check Goravel's docs for an HTTP testing
+helper, or look at what `facades.Testing()` actually exposes, or fall back to starting the
+app on a real port in the test and hitting it with a normal `net/http` client) — write one
+real test that performs an actual HTTP GET against `/health` and asserts the JSON body is
+`{"status":"healthy"}`. Do not fake this with a trivial assertion like the stock example.
+
+`boilerplate/go/goravel/tests/feature/health_test.go` (adapt the exact request mechanism
+to whatever you find actually works):
+```go
+package feature
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+
+	"goravel/tests"
+)
+
+type HealthTestSuite struct {
+	suite.Suite
+	tests.TestCase
+}
+
+func TestHealthTestSuite(t *testing.T) {
+	suite.Run(t, new(HealthTestSuite))
+}
+
+func (s *HealthTestSuite) TestHealthReturnsHealthyStatus() {
+	// Replace with whatever real HTTP-request mechanism you confirmed works
+	// against the app's actual registered routes.
+}
+```
+
+- [ ] **Step 6: Run the test**
+
+Run:
+```bash
+cd boilerplate/go/goravel
+go test ./tests/...
+```
+Expected: PASS.
+
+- [ ] **Step 7: Add lint config**
+
+`boilerplate/go/goravel/.golangci.yml` (same as `go/gin`/`go/fiber`, unless one already
+ships with the skeleton — check first):
+```yaml
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+```
+
+- [ ] **Step 8: Adjust the shipped Dockerfile/docker-compose.yml for port 8083**
+
+The skeleton already ships a `Dockerfile` (multi-stage, static binary on alpine) and
+`docker-compose.yml` (exposing port 3000 by default). Read both, then update the port
+references to `8083` instead of recreating them. Also add `boilerplate/go/goravel/.env`
+to `.gitignore` if the skeleton's own `.gitignore` doesn't already cover it.
+
+- [ ] **Step 9: Replace the README**
+
+`boilerplate/go/goravel/README.md`:
+```markdown
+# __PROJECT_NAME__
+
+Goravel boilerplate — a Laravel-style Go framework (facades, service container,
+MVC, Artisan-style CLI), cloned from the official `goravel/goravel` skeleton, with a
+`/health` route added.
+
+## Prerequisites
+- Go >= 1.25 (check the cloned skeleton's actual `go.mod` for the exact floor)
+
+## Install
+\`\`\`bash
+go mod tidy
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+go run .
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8083 and http://localhost:8083/health
+
+## Test
+\`\`\`bash
+go test ./tests/...
+\`\`\`
+
+## Lint
+\`\`\`bash
+gofmt -l .
+\`\`\`
+
+See the [Goravel documentation](https://www.goravel.dev/) for everything else — the
+Artisan-style CLI is available via `./artisan` (POSIX) / `artisan.bat` (Windows).
+```
+
+- [ ] **Step 10: Generalize new-project.sh's Go module-rename handling**
+
+In `boilerplate/new-project.sh`, replace the existing:
+```bash
+if [[ "$SOURCE_KEY" == go/* ]]; then
+  (cd "$TARGET_PATH" && go mod edit -module "$PROJECT_NAME")
+fi
+```
+with a version that also rewrites internal import-path strings:
+```bash
+if [[ "$SOURCE_KEY" == go/* ]]; then
+  OLD_MODULE="$(head -1 "$TARGET_PATH/go.mod" | awk '{print $2}')"
+  (cd "$TARGET_PATH" && go mod edit -module "$PROJECT_NAME")
+  grep -rl "\"$OLD_MODULE/" --include='*.go' "$TARGET_PATH" 2>/dev/null | while IFS= read -r file; do
+    sed -i "s|\"$OLD_MODULE/|\"$PROJECT_NAME/|g" "$file"
+  done
+fi
+```
+This is a superset of the old behavior: `go/gin`/`go/fiber` have no `"app/` import
+strings to match (single `package main`, confirmed when those tasks were built), so the
+`grep -rl` finds nothing and the loop is a no-op for them; `go/goravel`'s many `"goravel/`
+imports do match and get correctly rewritten.
+
+- [ ] **Step 11: Verify end to end**
+
+```bash
+cd boilerplate/go/goravel
+go run . &
+sleep 2
+curl -s http://localhost:8083/health ; echo
+kill %1
+docker build -t boilerplate-go-goravel .
+```
+Expected: curl returns `{"status":"healthy"}`; Docker image builds.
+
+Then re-verify `new-project.sh` end to end, including the new Go import-rewrite logic,
+using a scratch directory:
+```bash
+cd boilerplate
+SCRATCH="/tmp/claude-1000/-home-penyahpepijat-claude-boilerplate/da31ed96-01dc-4ce2-8b86-b48bd47221af/scratchpad/verify-goravel"
+rm -rf "$SCRATCH"
+./new-project.sh go/goravel "$SCRATCH" verify-goravel
+head -1 "$SCRATCH/go.mod"
+grep -rl '"goravel/' "$SCRATCH" --include='*.go' || echo "no leftover goravel/ import paths"
+cd "$SCRATCH" && go build ./... && echo "builds cleanly"
+cd - && rm -rf "$SCRATCH"
+```
+Expected: `head -1 go.mod` reads `module verify-goravel`; no leftover `"goravel/` import
+strings; the renamed project actually compiles. Also re-run the existing `node/express`
+and `go/gin` smoke tests from Task 12 to confirm no regression in the unrelated paths.
+
+- [ ] **Step 12: Commit**
+
+```bash
+git add boilerplate/go/goravel boilerplate/new-project.sh
+git commit -m "Add Goravel boilerplate, generalize new-project.sh's Go module rename"
+```
+
+- [ ] **Step 13: Update the root README**
+
+Add a row to `boilerplate/README.md`'s table: `| Go | Goravel | \`go/goravel\` | 8083 |`.
+Commit this as a small follow-up.
+
+---
+
+### Task 20: rust/loco
+
+Added at the user's request ("laravel rust" — confirmed with the user to mean Loco, a
+Rust framework explicitly modeled on Rails/Laravel-style conventions: MVC, generators,
+background jobs, mailers). This is the first Rust boilerplate in the library — adds a new
+top-level language folder, `rust/` (already reflected in Global Constraints above).
+
+Rust's `cargo` has no built-in "rename this package everywhere" command the way Go's
+`go mod edit` does, and — like Goravel — a Loco app's binary imports its own lib crate by
+name (`use <crate_name>::App` in `src/bin/main.rs`), so renaming after the fact would need
+the same kind of import-rewrite `new-project.sh` just gained for Go. To avoid that
+complexity entirely, this boilerplate follows the same pattern as the Go boilerplates and
+the .NET boilerplate: the crate name is a **fixed, non-substituted value** (`app`), not the
+`__PROJECT_NAME__` placeholder — add this as a new documented exception in Global
+Constraints once this task starts (append to the bullet point listing the Go/PHP/.NET
+exceptions).
+
+Per this project's existing "no auth, no database integration" scope rule (see the design
+spec's Out of Scope section), generate with `--db none` rather than the `--db sqlite`
+default other Loco tutorials use — this keeps the boilerplate minimal and consistent with
+every other backend boilerplate in the library, none of which bundle a database.
+
+**Files:**
+- Generate via `loco new` into: `boilerplate/rust/loco/`
+- Create or modify (via `cargo loco generate controller`, then hand-edit): a health
+  controller
+- Create: `boilerplate/rust/loco/Dockerfile`, `.dockerignore` (via `cargo loco generate
+  deployment docker`, then review)
+- Create: `boilerplate/rust/loco/docker-compose.yml`
+- Create: `boilerplate/rust/loco/.env.example`
+- Replace: `boilerplate/rust/loco/README.md`
+
+**Interfaces:**
+- Consumes: none
+- Produces: a runnable boilerplate at `boilerplate/rust/loco/`, key `rust/loco`. The crate
+  name stays the fixed literal `app` — never substituted by `new-project.sh`.
+
+- [ ] **Step 1: Install the Loco CLI and generate the project**
+
+```bash
+cargo install loco
+mkdir -p boilerplate/rust/loco
+loco new --name app --db none --bg async --assets none --allow-in-git-repo -p boilerplate/rust/loco
+```
+The `-p` flag's exact behavior (does it generate directly into
+`boilerplate/rust/loco/`, or into a `boilerplate/rust/loco/app/` subdirectory named after
+`--name`?) hasn't been confirmed — inspect the result and, if it nested under an `app/`
+subdirectory, flatten it up one level so the project root ends up directly at
+`boilerplate/rust/loco/`. `--allow-in-git-repo` is required since this generates inside an
+existing git repository (the monorepo) — without it, `loco new` aborts with a confirmation
+prompt.
+
+Check for and strip any AI-agent-directed files the generator might have scaffolded.
+
+- [ ] **Step 2: Confirm the generated app builds and boots**
+
+```bash
+cd boilerplate/rust/loco
+cargo build
+cargo loco start &
+sleep 5
+curl -s http://localhost:5150/ ; echo
+kill %1
+cd ../../..
+```
+`cargo loco start` is a cargo alias (defined in `.cargo/config.toml`) that runs the app
+binary with `start`; default port is `5150` unless the generator set something else —
+confirm the actual default port from what you observe, don't assume.
+
+- [ ] **Step 3: Generate the health controller**
+
+```bash
+cd boilerplate/rust/loco
+cargo loco generate controller health index
+```
+Expected: creates `src/controllers/health.rs` with an `index` handler (starting as
+`format::empty()`), adds `pub mod health;` to `src/controllers/mod.rs`, injects
+`.add_route(controllers::health::routes())` into `routes()` in `src/app.rs`, and generates
+a matching test under `tests/requests/health.rs`. Inspect the generated `routes()`
+function in `src/controllers/health.rs` to see the actual registered path (the generator's
+`.prefix(...)` + `.add("/", get(index))` combination determines whether this ends up at
+`/health` directly or `/api/health/` — confirm by reading it, then curling it, rather than
+assuming).
+
+- [ ] **Step 4: Edit the health handler**
+
+In `src/controllers/health.rs`, change the `index` handler to:
+```rust
+async fn index() -> Result<Response> {
+    format::json(serde_json::json!({ "status": "healthy" }))
+}
+```
+(`format::json` and the `Result<Response>` signature are Loco's documented response
+helpers — confirmed from Loco's own docs.) If the generator's default route prefix put
+this somewhere other than a bare `/health`, either adjust the `Routes::new().prefix(...)`
+call to remove the prefix, or adjust this plan's expectations accordingly — document
+whichever you choose in your report.
+
+Also add a root route: if the generated template didn't already register a bare `/` route
+by default, add one similarly (a second tiny controller, or an extra `.add("/", get(root))`
+entry) returning `format::json(serde_json::json!({ "message": "OK" }))`.
+
+- [ ] **Step 5: Fix the generated test**
+
+The generator's auto-created `tests/requests/health.rs` will assert whatever placeholder
+behavior `format::empty()` produced — update its assertions to match the real JSON body
+now that the handler returns `{"status": "healthy"}`, following the documented
+`request::<App, _, _>(...)` + `assert_eq!`/`response.assert_json(...)` pattern:
+```rust
+use loco_rs::testing::prelude::*;
+use serial_test::serial;
+
+use app::app::App;
+
+#[tokio::test]
+#[serial]
+async fn can_get_health() {
+    request::<App, _, _>(|request, _ctx| async move {
+        let response = request.get("/health").await;
+        assert_eq!(response.status_code(), 200);
+        response.assert_json(&serde_json::json!({ "status": "healthy" }));
+    })
+    .await;
+}
+```
+(Adjust the `use app::app::App` path to match whatever module path the actual generated
+crate uses — confirmed from Loco's own request-test documentation pattern, but the exact
+`App` type's module path depends on the generated crate's internal structure.)
+
+- [ ] **Step 6: Run the test**
+
+Run:
+```bash
+cd boilerplate/rust/loco
+cargo test
+```
+Expected: PASS.
+
+- [ ] **Step 7: Add .env.example, Dockerfile, docker-compose.yml**
+
+```bash
+cd boilerplate/rust/loco
+cargo loco generate deployment docker
+```
+Expected: generates a `Dockerfile` and `.dockerignore`. Read the generated Dockerfile and
+adjust the exposed port to `8090` if it doesn't already match; add
+`boilerplate/rust/loco/.env.example`:
+```
+PORT=8090
+```
+(wire this into whatever Loco's own config mechanism is for overriding the bind port —
+check `config/*.yaml` for the relevant key rather than assuming one).
+
+`boilerplate/rust/loco/docker-compose.yml`:
+```yaml
+services:
+  app:
+    build: .
+    ports:
+      - "8090:8090"
+    env_file:
+      - .env
+```
+
+- [ ] **Step 8: Replace the README**
+
+`boilerplate/rust/loco/README.md`:
+```markdown
+# app
+
+Loco boilerplate — a Rails/Laravel-style Rust framework (MVC, generators, background
+jobs), generated via `loco new`. The crate name stays the fixed literal `app` — unlike
+most boilerplates in this library, `new-project.sh` does NOT rename it (see this
+boilerplate's entry in the root README for why).
+
+## Prerequisites
+- Rust + Cargo
+- `cargo install loco` (the Loco CLI, only needed if you want to use its generators —
+  not required just to run this boilerplate)
+
+## Install
+\`\`\`bash
+cargo build
+cp .env.example .env
+\`\`\`
+
+## Run
+\`\`\`bash
+cargo loco start
+# or
+docker compose up --build
+\`\`\`
+Visit http://localhost:8090 and http://localhost:8090/health
+
+## Test
+\`\`\`bash
+cargo test
+\`\`\`
+
+## Lint
+\`\`\`bash
+cargo clippy
+cargo fmt --check
+\`\`\`
+```
+
+- [ ] **Step 9: Verify end to end**
+
+```bash
+cd boilerplate/rust/loco
+cargo fmt --check
+cargo clippy
+cp .env.example .env
+cargo loco start &
+sleep 3
+curl -s http://localhost:8090/ ; echo
+curl -s http://localhost:8090/health ; echo
+kill %1
+docker build -t boilerplate-rust-loco .
+```
+Expected: `cargo fmt --check`/`cargo clippy` clean (or note and fix anything they flag);
+curl `/` and `/health` return the expected JSON; Docker image builds.
+
+- [ ] **Step 10: Commit**
+
+```bash
+git add boilerplate/rust/loco
+git commit -m "Add Loco boilerplate"
+```
+
+- [ ] **Step 11: Update Global Constraints and the root README**
+
+In the plan's Global Constraints section, extend the placeholder-exceptions bullet to also
+cover `rust/loco`'s fixed crate name (same category as Go's `module app` and PHP's
+`"placeholder/app"` — a project-identity field that nothing in the boilerplate depends on,
+left fixed instead of substituted).
+
+Add a row to `boilerplate/README.md`'s table: `| Rust | Loco | \`rust/loco\` | 8090 |`.
+Commit both as a small follow-up.
