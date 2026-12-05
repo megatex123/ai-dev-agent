@@ -4346,6 +4346,12 @@ the added ones.
 
 Inspect `config/http.go` and `.env.example` to find the actual env var controlling the
 listen address/port (do not assume a name — check). Set it to `8083` in `.env.example`.
+Also check `APP_HOST`: the skeleton ships `APP_HOST=127.0.0.1` by default, which binds
+the server to loopback-only — inside the Docker container this makes the published port
+unreachable from the host regardless of the `docker-compose.yml` port mapping (confirmed:
+`docker run` succeeded, `docker logs` showed the app listening, but curling the mapped
+host port failed until this was fixed). Change it to `APP_HOST=0.0.0.0`, matching every
+other boilerplate in this library's convention of binding all interfaces.
 
 - [ ] **Step 5: Write the failing test**
 
