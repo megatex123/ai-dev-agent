@@ -18,6 +18,7 @@ scaffold new client projects via `new-project.sh`.
 | Python | FastAPI | `python/fastapi` | 5002 |
 | Go | Gin | `go/gin` | 8081 |
 | Go | Fiber | `go/fiber` | 8082 |
+| Go | Goravel | `go/goravel` | 8083 |
 | .NET | ASP.NET Core | `dotnet/aspnetcore` | 5050 |
 | .NET | Blazor | `dotnet/blazor` | 5060 |
 | Frontend | React (Vite) | `frontend/react` | 5173 |
