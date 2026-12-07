@@ -43,6 +43,8 @@ voice-model/data/
 
 # PaddleOCR-VL GGUF weights (large binary files, ~1.6GB)
 models/
+!boilerplate/go/laravel/models/
+!boilerplate/rust/laravel/src/models/
 
 # Scratch/throwaway test scripts
 scratch/
